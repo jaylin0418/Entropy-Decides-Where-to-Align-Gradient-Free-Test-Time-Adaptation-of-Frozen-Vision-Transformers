@@ -786,7 +786,14 @@ def rule():
         put('rc.corr.ci.zero.n', sum(rc['pairs'][k]['ci_images'][0] <= 0 for k in corr), 'd'); put('rc.corr.n', len(corr), 'd'); put('rc.nat.n', len(nat), 'd')
         put('rc.corr.cic.zero.n', sum(rc['pairs'][k]['ci_cells'][0] <= 0 for k in corr), 'd')
         pname = {'vitb': 'ViT-B/16', 'vits': 'ViT-S/16', 'deitb': 'DeiT-B/16', 'deits': 'DeiT-S/16'}; dname = {'inc': 'ImageNet-C', 'cbar': r'ImageNet-$\overline{\text{C}}$'}
-        put('rc.corr.cic.zero.names', ' and '.join(f"{pname[k.split('_')[0]]} on {dname[k.split('_')[1]]}" for k in corr if rc['pairs'][k]['ci_cells'][0] <= 0), 's')
+        listed = lambda xs: ', '.join(xs[:-1]) + ' and ' + xs[-1] if len(xs) > 1 else xs[0]
+        zc = [k for k in corr if rc['pairs'][k]['ci_cells'][0] <= 0]                           # grouped by shift: 'ViT-S/16, DeiT-B/16 and DeiT-S/16 on ...'
+        put('rc.corr.cic.zero.names', ' and '.join(listed([pname[k.split('_')[0]] for k in zc if k.endswith('_' + d)]) + f' on {dname[d]}'
+                                                   for d in ('inc', 'cbar') if any(k.endswith('_' + d) for k in zc)), 's')
+        # app:ci says: over images every corruption pair is above zero, the lowest bound on DeiT-B/16 x C-bar, and of the natural pairs only
+        # ViT-B/16 x Sketch includes zero
+        assert all(rc['pairs'][k]['ci_images'][0] > 0 for k in corr) and min(corr, key=lambda k: rc['pairs'][k]['ci_images'][0]) == 'deitb_cbar'
+        assert [k for k in nat if rc['pairs'][k]['ci_images'][0] <= 0] == ['vitb_sketch']
         half = lambda k: (rc['pairs'][k]['ci_images'][1] - rc['pairs'][k]['ci_images'][0]) / 2
         put('rc.corr.half.max', max(half(k) for k in corr), '.2f'); put('rc.nat.half.max', max(half(k) for k in nat), '.2f'); put('rc.nat.half.min', min(half(k) for k in nat), '.2f')
         put('rc.corr.saved.min', min(rc['pairs'][k]['entropy_saved_vs_px'] for k in corr), '.2f'); put('rc.corr.saved.max', max(rc['pairs'][k]['entropy_saved_vs_px'] for k in corr), '.2f')
