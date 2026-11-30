@@ -90,18 +90,18 @@ below the reported one for the cascade on the six timing cells):
 |---|---|---|---|---|---|
 | NEO | 62.09 | 67.11 | 84.10 | 0% | 1.00 |
 | + TokAlign | 64.11 | 67.95 | 84.10 | 0% | 1.03 |
-| + LayerAlign after block 6 (the main path) | 66.99 | 69.03 | 84.10 | 0% | 1.04 |
-| **+ branches 4, 11 on the unsure images (the calibrated cascade)** | **68.35** | **70.23** | 84.10 | 35% | 1.49 |
+| + LayerAlign after block 6 (the main path) | 67.00 | 69.04 | 84.10 | 0% | 1.04 |
+| **+ branches 4, 11 on the unsure images (the calibrated cascade)** | **68.36** | **70.23** | 84.10 | 35% | 1.49 |
 
 Gains over NEO on held-out cells, each model-shift pair calibrated anew on its own unlabeled dev images (report Table 3;
-ETA columns include NEO):
+ETA columns include NEO; ViT-B/16 and ViT-S/16 on ImageNet-C on the third held-out set, the other corruption rows on the fourth):
 
 | model | shift | pick | main path | cascade | ETA | ETA + main path | ETA + cascade |
 |---|---|---|---|---|---|---|---|
 | ViT-B/16 | ImageNet-C | 6 / 4, 11 | +4.88 | +6.17 | +1.95 | +5.96 | +6.94 |
 | ViT-S/16 | ImageNet-C | 6 / 4, 11 | +6.95 | +8.62 | +5.08 | +9.12 | +10.25 |
 | DeiT-B/16 | ImageNet-C | 6 / 7, 8 | +8.25 | +8.52 | +1.88 | +9.24 | +9.31 |
-| ViT-B/16 | ImageNet-C-bar | 7 / 5, 11 | +2.50 | +3.29 | +1.79 | +3.52 | +4.42 |
+| ViT-B/16 | ImageNet-C-bar | 7 / 5, 11 | +2.50 | +3.29 | +1.79 | +3.52 | +4.43 |
 | ViT-S/16 | ImageNet-C-bar | 7 / 6, 11 | +4.65 | +4.95 | +3.92 | +6.44 | +7.11 |
 | DeiT-B/16 | ImageNet-C-bar | 6 / 7, 8 | +2.27 | +2.56 | −0.90 | +2.58 | +3.26 |
 | ViT-B/16 | ImageNet-Sketch | 11 / 1, 7 | +0.48 | +0.62 | +1.22 | +1.38 | +1.40 |

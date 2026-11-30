@@ -34,7 +34,13 @@ def fmt(x, spec):
     if spec.startswith('up'):
         q = Decimal(1).scaleb(-int(spec[-2]))
         return str(Decimal(repr(x)).quantize(q, rounding=ROUND_HALF_UP))
-    s = format(x, spec)
+    m = re.fullmatch(r'(\+?)\.(\d)f', spec)
+    if m and isinstance(x, (int, float)) and np.isfinite(x):   # half up on the exact value: scores are means of multiples of 0.05, so ties are common
+        d = Decimal(format(x, '.9f')).quantize(Decimal(1).scaleb(-int(m.group(2))), rounding=ROUND_HALF_UP)
+        d = d.copy_abs() if d == 0 else d                          # no negative zero
+        s = ('+' if m.group(1) and d >= 0 else '') + str(d)
+    else:
+        s = format(x, spec)
     return re.sub(r'^[+-](0(\.0+)?)$', r'\1', s)   # a zero prints without a sign
 
 
@@ -713,6 +719,7 @@ def rule():
         put(f'{pre}.wins', wins, 'd'); put(f'{pre}.n', len(corrs), 'd')
     put('rl.h.cbar.gate.diff', base['cbar']['episodic']['pair_gated'] - base['cbar']['episodic']['tok+place_b6'], '+.2f')   # what the gate adds to the block-6 main path on C-bar
     put('rl.pick.cbar_t7.theta65', R['picks']['cbar_t7']['trunk_entropy_quantile']['0.65'])   # the C-bar quantile with block 7 as the main block
+    put('rl.pick.cbar_t7.so.rho', R['picks']['cbar_t7']['second_opinion_spearman_confidence_gain'], '+.2f'); put('rl.pick.cbar_t7.so.rho.disagree', R['picks']['cbar_t7']['second_opinion_spearman_disagreement_gain'], '+.2f')
     put('rl.ss.inc.theta65', R['picks']['inc']['trunk_entropy_quantile']['0.65']); put('rl.ss.cbar.theta65', R['picks']['cbar_t6']['trunk_entropy_quantile']['0.65'])
     # the picks on the design images
     for key, pk in R['picks'].items():
@@ -842,7 +849,7 @@ def across():
     path's alignment inside. Prefix ax.<pair>."""
     R, E, CA, TS = v('rule'), v('exit'), v('ca'), v('two_site')
     ES = CA.get('etastack', {})
-    gains = {}                                                        # the branch gain (cascade - main path) of every row
+    gains, ets_margin, ets_clean = {}, {}, {}                         # per row: branch gain, ETA+cascade over ETA+main path, its clean cell against ETA
     def row(key, trunk, lo, hi, rho, neo, base, stack, eta=None, etaours=None, clean=None, eta_clean=None):
         put(f'ax.{key}.pick', f'{trunk}/{lo},{hi}', 's'); put(f'ax.{key}.rho', rho, '+.2f')
         put(f'ax.{key}.base', base - neo, '+.2f'); put(f'ax.{key}.stack', stack - neo, '+.2f'); put(f'ax.{key}.stack.vsbase', stack - base, '+.2f'); gains[key] = stack - base
@@ -854,9 +861,11 @@ def across():
         if es is not None:
             arm = f'tok+eta+rule_t{trunk}_b{lo}b{hi}+neo'
             put(f'ax.{key}.etastack', es['episodic'][arm] - neo, '+.2f'); put(f'ax.{key}.etastack.vsetaours', es['episodic'][arm] - etaours, '+.2f') if etaours is not None else None
+            if etaours is not None:
+                ets_margin[key] = es['episodic'][arm] - etaours
             put(f'ax.{key}.etastack.abs', es['episodic'][arm]); put(f'ax.{key}.etastack.routed', 100 * es['routed'].get(arm, float('nan')), '.0f')
             if eta_clean is not None:                      # the clean cell against ETA with NEO on the same split (claim M4)
-                put(f'ax.{key}.etastack.cleand', es['clean'][arm] - eta_clean, '+.2f'); put(f'ax.{key}.etastack.cleand.abs', abs(es['clean'][arm] - eta_clean), '.2f')
+                put(f'ax.{key}.etastack.cleand', es['clean'][arm] - eta_clean, '+.2f'); put(f'ax.{key}.etastack.cleand.abs', abs(es['clean'][arm] - eta_clean), '.2f'); ets_clean[key] = es['clean'][arm] - eta_clean
                 put(f'ax.{key}.m4', 'holds' if es['episodic'][arm] - etaours >= 0.5 and es['clean'][arm] - eta_clean >= -0.2 else 'fails', 's')
         else:
             put(f'ax.{key}.etastack', '--', 's')
@@ -910,6 +919,15 @@ def across():
     for sev in (3, 5):                                              # what the gate costs the block-6 main path of Table 1 on caustic refraction
         c = f'caustic_refraction-{sev}'; put(f'gs.vitb_b6.caustic{sev}', e4['tok+place_b6'][c] - e4['pair_gated'][c], '.1f')
     adj = [gains['deitb_inc'], gopen['vits_cbar'], gopen['deitb_cbar']]; non = [gains['vitb_inc'], gains['vits_inc'], gopen['vitb_cbar']]   # Table 3's six corruption rows, gate-open cells
+    # E.4: the bounds over the fourteen pairs of Tables 3 and S1, computed, and the pairs the text names asserted
+    P14 = ['vitb_inc', 'vits_inc', 'vitb_cbar', 'vits_cbar', 'deitb_inc', 'deitb_cbar', 'vitb_sketch', 'vits_sketch', 'deitb_sketch', 'vitb_r', 'vits_r', 'deitb_r', 'deits_r', 'deits_sketch']
+    aug4 = P14[:4]; other = [k for k in P14 if k not in aug4]
+    put('ets.aug4.cleand.absmax', max(abs(ets_clean[k]) for k in aug4), '.2f')
+    lo, hi = min(ets_clean[k] for k in other), max(ets_clean[k] for k in other)
+    put('ets.other.cleand.min', lo, '+.2f'); put('ets.other.cleand.max', hi, '+.2f')
+    assert {k for k in other if round(ets_clean[k], 2) == round(lo, 2)} == {'vitb_sketch', 'deitb_inc'} and max(other, key=ets_clean.get) == 'deitb_sketch', 'E.4 names other pairs'
+    order = sorted(P14, key=ets_margin.get); put('ets.margin.min', ets_margin[order[0]], '+.2f'); put('ets.margin.n.pos', sum(ets_margin[k] > 0 for k in P14), 'd')
+    assert order[:2] == ['vitb_sketch', 'deitb_inc'], ('E.4 names the two smallest margins', order[:2])
     put('gs.adj.lo', min(adj), '+.2f'); put('gs.adj.hi', max(adj), '+.2f'); put('gs.non.lo', min(non), '+.2f'); put('gs.non.hi', max(non), '+.2f')
 
 

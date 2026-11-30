@@ -18261,7 +18261,9 @@
      "0.65": 1.5137999057769775,
      "0.7": 1.8180042505264282
     },
-    "routed_share_at_theta": 0.3521166666666667
+    "routed_share_at_theta": 0.3521166666666667,
+    "second_opinion_spearman_confidence_gain": 0.5226860254187992,
+    "second_opinion_spearman_disagreement_gain": -0.0957295441351532
    },
    "cbar_t6": {
     "trunk_pick_by_entropy": "px+b7",
@@ -18309,7 +18311,9 @@
      "0.65": 1.380012035369873,
      "0.7": 1.6883821487426758
     },
-    "routed_share_at_theta": 0.32967499999999994
+    "routed_share_at_theta": 0.32967499999999994,
+    "second_opinion_spearman_confidence_gain": 0.6767425095713705,
+    "second_opinion_spearman_disagreement_gain": -0.024827673435236935
    },
    "cbar_t7": {
     "trunk_pick_by_entropy": "px+b7",
@@ -18357,7 +18361,9 @@
      "0.65": 1.3139994144439697,
      "0.7": 1.596678376197815
     },
-    "routed_share_at_theta": 0.31527499999999997
+    "routed_share_at_theta": 0.31527499999999997,
+    "second_opinion_spearman_confidence_gain": 0.3501290029956038,
+    "second_opinion_spearman_disagreement_gain": 0.014178118142836194
    }
   },
   "sample_size": {
@@ -23802,7 +23808,9 @@
      "px+b11": 57.21833333333334,
      "px+b12": 56.436666666666675
     },
-    "trunk_spearman_confidence_accuracy": 0.9449035812672176
+    "trunk_spearman_confidence_accuracy": 0.9449035812672176,
+    "second_opinion_spearman_confidence_gain": 0.5723608494304895,
+    "second_opinion_spearman_disagreement_gain": -0.08366375141419453
    },
    "pick": {
     "trunk_pick_by_entropy": "px+b6",
@@ -23850,7 +23858,9 @@
      "0.65": 1.8422375917434692,
      "0.7": 2.1238160133361816
     },
-    "routed_share_at_theta": 0.4171166666666667
+    "routed_share_at_theta": 0.4171166666666667,
+    "second_opinion_spearman_confidence_gain": 0.5723608494304895,
+    "second_opinion_spearman_disagreement_gain": -0.08366375141419453
    }
   },
   "slices": {

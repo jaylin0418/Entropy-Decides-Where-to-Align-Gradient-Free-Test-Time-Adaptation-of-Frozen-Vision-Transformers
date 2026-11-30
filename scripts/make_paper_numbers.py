@@ -158,7 +158,8 @@ def rule():
                 'routed': f.get('routed_fraction_mean', {}), 'routed_per_cell': f.get('routed_fraction', {})}
     lf = lambda name: (lambda d: {k: d[k] for k in ('trunk_pick_by_entropy', 'trunk_best_by_accuracy', 'second_opinion_pick_shallower', 'second_opinion_pick_deeper',
                                                       'second_opinion_pick_pair', 'second_opinion_pick_pair_gain', 'second_opinion_best', 'second_opinion_best_gain',
-                                                      'trunk_mean_entropy', 'trunk_accuracy', 'trunk_spearman_confidence_accuracy', 'trunk_entropy_quantile', 'routed_share_at_theta') if k in d})(load(name)['label_free'])
+                                                      'trunk_mean_entropy', 'trunk_accuracy', 'trunk_spearman_confidence_accuracy', 'trunk_entropy_quantile', 'routed_share_at_theta',
+                                                      'second_opinion_spearman_confidence_gain', 'second_opinion_spearman_disagreement_gain') if k in d})(load(name)['label_free'])
     ss = lambda name: pick(load(name), ('pair', 'full_rule', 'pooled_first_n_per_cell', 'per_cell_first_k_batches'))
     held = {k: fo(n) for k, n in (('inc', 'forward_only_heldout4_vitb_rule'), ('cbar', 'forward_only_heldout4_vitb_cbar_rule'),
                                  ('inc_abl', 'forward_only_heldout4_vitb_rule_abl'), ('cbar_abl', 'forward_only_heldout4_vitb_cbar_rule_abl'),

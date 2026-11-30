@@ -10,14 +10,15 @@ MAP = 196 * 768 ** 2 / (VITB_GMACS * 1e9)   # one map, in forward passes
 
 
 def branch(a1, a2, b=6, blocks=12):
-    """Forward passes of the two extra branches of one unsure image (blocks a1 < b < a2, as every timed cascade has)."""
-    return (blocks - a1) / blocks + MAP + (blocks - b) / blocks + MAP
+    """Forward passes of the two extra branches of one unsure image (blocks a1 < b < a2, as every timed cascade has), without
+    the map of the branch below the main block, which runs on every image of the batch (see forward_passes)."""
+    return (blocks - a1) / blocks + (blocks - b) / blocks + MAP
 
 
 def forward_passes(u_cascade, u_b4, u_b11, u_random, u_b5b9):
     """Compute per batch in forward passes for every row of Table 1 and Table S6. The u's are the unsure shares of the runs."""
     main = 1 + 2 * MAP
     return {'neo': 1.0, 'tok': 1 + MAP, 'pair': main,
-            'b4b11': main + u_cascade * branch(4, 11), 'b4': main + u_b4 * ((12 - 4) / 12 + MAP), 'b11': main + u_b11 * ((12 - 6) / 12 + MAP),
-            'random': main + u_random * branch(4, 11), 'b5b9': main + u_b5b9 * branch(5, 9),
+            'b4b11': main + MAP + u_cascade * branch(4, 11), 'b4': main + MAP + u_b4 * (12 - 4) / 12, 'b11': main + u_b11 * ((12 - 6) / 12 + MAP),
+            'random': main + MAP + u_random * branch(4, 11), 'b5b9': main + MAP + u_b5b9 * branch(5, 9),
             'eta': 3.0, 'sar': 6.0, 'pea': 2 * (1 + 12 * MAP), 'peaviews': 3 * 2 * (1 + 12 * MAP), 'foa': 28.0}

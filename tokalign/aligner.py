@@ -413,7 +413,7 @@ class Aligner:
         return F.interpolate(x[:, :, 16:208, 16:208], size=x.shape[-2:], mode='bilinear', align_corners=False)
 
     def _place_aligned_all_then_subset(self, l, t_all, S):
-        """Statistics of site l from the whole batch (the saved tokens cost nothing more), the map applied to the subset."""
+        """Statistics and map of site l on the whole batch (the saved tokens cost nothing more), then the subset S."""
         y = self._place_aligned(l, t_all)
         return y[S]
 
