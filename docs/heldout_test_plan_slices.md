@@ -39,8 +39,8 @@ the heldout3 numbers stay as reported.
 Runs: frozen_h1 46 min, eta_h1 53 min, frozen_h2 46 min, eta_h2 53 min (GPU, 2026-11-09 18:58 to 22:23). The four
 forward-only arms shared with the pixel-site study (`neo`, `tok`, `headcov`, `tok+headcov` on `heldout`) reproduced
 `forward_only_heldout_vitb.json` exactly, every cell. The six ETA arms shared with `eta_heldout_vitb.json` reproduced its
-30-cell means to two decimals; 18 of 186 cells differ by 0.05 (one image) and one by 0.10 (the gradient host is not bitwise
-deterministic), recorded by `tests/test_slices.py`.
+30-cell means to two decimals; 18 of 186 cells differ, 17 by 0.05 (one image) and one by 0.10 (two images; the gradient host is
+not bitwise deterministic). Count corrected 2026-12-01: the line first read "18 ... by 0.05 and one by 0.10".
 
 | claim | heldout3 (reported) | heldout | heldout2 | bound | result |
 |---|---|---|---|---|---|
