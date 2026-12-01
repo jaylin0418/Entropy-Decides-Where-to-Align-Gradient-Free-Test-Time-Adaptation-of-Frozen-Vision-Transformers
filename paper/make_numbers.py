@@ -894,7 +894,7 @@ def across():
     for key in ('vits_cbar', 'deitb_cbar'):                 # the grid's cells that have not been run yet render as '--'
         if key not in CA or 'held' not in CA[key]:
             blank(key)
-    # block 1 among the 13 placements on the eight corruption pairs (Section C.2): least accurate everywhere, how often least confident
+    # block 1 among the 13 placements on the eight corruption pairs (Section C.3): least accurate everywhere, how often least confident
     corr_lf = [lfb, lfs, lfc] + [CA[k]['signal'] for k in ('vits_cbar', 'deitb_inc', 'deitb_cbar', 'deits_inc', 'deits_cbar')]
     arms = ['px'] + [f'px+b{k}' for k in range(1, 13)]
     acc_rank = [sorted(arms, key=lf['trunk_accuracy'].get).index('px+b1') + 1 for lf in corr_lf]
