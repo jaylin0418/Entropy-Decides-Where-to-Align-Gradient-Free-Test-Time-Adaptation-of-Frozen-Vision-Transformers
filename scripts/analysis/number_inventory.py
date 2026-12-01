@@ -261,10 +261,11 @@ def rows_of(paper, path, M, prov):
             continue
         if any(s in raw for s in ('\\begin{tabular}', '\\cmidrule', '\\multicolumn', '\\setlength', '\\includegraphics', '\\vskip', '\\icml', '\\printAffiliations')):
             continue
-        for num in NUM.findall(text):
-            printed = num
+        for m in NUM.finditer(text):
+            printed = m.group(1)
             cat = LITERAL.get(printed.replace('{,}', ''))
-            if cat is None and printed in ('3', '6') and any(w in raw for w in COST_WORDS):
+            # a pass count only when the words right after it say so ('3 forward passes'), not a block or batch number on a line about cost
+            if cat is None and printed in ('3', '6') and any(w in raw for w in COST_WORDS) and 'forward' in text[m.end():m.end() + 25]:
                 cat = ('cost accounting', 'ETA charged a forward + a backward counted as two forwards (3); SAR two of each (6)', 'setting')
             if cat is None and printed == '1' and ('1\\%' in raw or 'under 1' in raw):
                 cat = ('analytic cost', LITERAL['0.75'][1], 'analytic')
