@@ -788,6 +788,7 @@ def rule():
         pname = {'vitb': 'ViT-B/16', 'vits': 'ViT-S/16', 'deitb': 'DeiT-B/16', 'deits': 'DeiT-S/16'}; dname = {'inc': 'ImageNet-C', 'cbar': r'ImageNet-$\overline{\text{C}}$'}
         listed = lambda xs: ', '.join(xs[:-1]) + ' and ' + xs[-1] if len(xs) > 1 else xs[0]
         zc = [k for k in corr if rc['pairs'][k]['ci_cells'][0] <= 0]                           # grouped by shift: 'ViT-S/16, DeiT-B/16 and DeiT-S/16 on ...'
+        assert zc == ['vits_cbar', 'deitb_cbar', 'deits_cbar'], zc     # E.5 explains these three (adjacent branches on ViT-S/16 and DeiT-B/16)
         put('rc.corr.cic.zero.names', ' and '.join(listed([pname[k.split('_')[0]] for k in zc if k.endswith('_' + d)]) + f' on {dname[d]}'
                                                    for d in ('inc', 'cbar') if any(k.endswith('_' + d) for k in zc)), 's')
         # app:ci says: over images every corruption pair is above zero, the lowest bound on DeiT-B/16 x C-bar, and of the natural pairs only
@@ -935,6 +936,8 @@ def across():
     assert {k for k in other if round(ets_clean[k], 2) == round(lo, 2)} == {'vitb_sketch', 'deitb_inc'} and max(other, key=ets_clean.get) == 'deitb_sketch', 'E.4 names other pairs'
     order = sorted(P14, key=ets_margin.get); put('ets.margin.min', ets_margin[order[0]], '+.2f'); put('ets.margin.n.pos', sum(ets_margin[k] > 0 for k in P14), 'd')
     assert order[:2] == ['vitb_sketch', 'deitb_inc'], ('E.4 names the two smallest margins', order[:2])
+    five = ['vits_sketch', 'vitb_r', 'vits_r', 'deits_r', 'deits_sketch']                         # E.4: 'all fourteen' and the range over the other five natural pairs
+    assert sum(ets_margin[k] > 0 for k in P14) == 14 and min(five, key=ets_margin.get) == 'deits_r' and max(five, key=ets_margin.get) == 'vitb_r', 'E.4 margins'
     put('gs.adj.lo', min(adj), '+.2f'); put('gs.adj.hi', max(adj), '+.2f'); put('gs.non.lo', min(non), '+.2f'); put('gs.non.hi', max(non), '+.2f')
 
 
