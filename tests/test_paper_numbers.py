@@ -158,13 +158,22 @@ def test_block6_choice_is_stable_under_leave_one_out():
         assert max(blocks, key=lambda s: gain(s, [c for c in cells if c.rsplit('-', 1)[0] not in cos])) == 'b6'
 
 
-def test_extra_timing_run_has_the_two_site_arms():
-    """The wall-clock run with the two-site stack (report Table S6, lower block): six arms on six cells, NEO at 1.0x, and
-    the two-site stack at k=16 within 1.35x of NEO (the expectation of docs/heldout_test_plan_extra.md)."""
-    T = json.loads((ROOT / 'results' / 'paper_numbers.json').read_text())['extra']['timing']
-    assert set(T) == {'neo', 'stack_k16_fp32_stats32', 'twosite_k16_fp32_stats32', 'twosite_k1', 'eta', 'eta+twosite'}
-    assert T['neo']['x_neo'] == 1.0 and T['twosite_k16_fp32_stats32']['x_neo'] <= 1.35
-    assert T['twosite_k16_fp32_stats32']['acc_6cells'] > T['stack_k16_fp32_stats32']['acc_6cells'] > T['neo']['acc_6cells']
+def test_timing_run_times_the_accuracy_runs():
+    """The time columns of Table 1 and of the comparison with other methods: every arm timed through the step its accuracy runs call. On
+    the six timing cells of heldout4 the forward-only arms reproduce the test runs' predictions, so their six-cell top-1 equals that of the
+    test runs (ETA, which backpropagates, within 0.05 points)."""
+    P = json.loads((ROOT / 'results' / 'paper_numbers.json').read_text())
+    T = P['rule']['timing']
+    assert set(T) == {'neo', 'tok', 'tok+place_b6', 'pair_gated', 'rule_t6_b4b11_gated', 'rule_t6_b4_gated', 'rule_t6_b11_gated',
+                      'rule_t6_b4b11_random_gated', 'eta+neo', 'sar+neo'}
+    assert T['neo']['x_neo'] == 1.0
+    cells = ('gaussian_noise-5', 'defocus_blur-3', 'snow-5', 'contrast-5', 'pixelate-3', 'jpeg_compression-5')
+    h4 = P['two_site']['held4_vitb']
+    two, ex, rl = h4['per_cell_episodic'], P['exit']['held4']['inc']['per_cell'], P['rule']['held4']['inc']['per_cell']
+    for arm, pc in (('neo', two['neo']), ('tok', two['tok']), ('tok+place_b6', two['tok+place_b6']), ('pair_gated', ex['pair_gated']),
+                    ('rule_t6_b4b11_gated', rl['rule_t6_b4b11_gated'])):
+        assert abs(T[arm]['acc_6cells'] - np.mean([pc[c] for c in cells])) < 1e-9, arm
+    assert abs(T['eta+neo']['acc_6cells'] - np.mean([h4['per_cell_eta']['eta+neo'][c] for c in cells])) < 0.05
 
 
 def test_sar_design_run_has_the_two_site_arms():
@@ -179,10 +188,10 @@ def test_sar_design_run_has_the_two_site_arms():
 
 
 def test_sar_heldout_run_has_the_two_site_arms():
-    """The heldout3 SAR run (the SAR rows of the report, Section E.4): the same twelve arms on 30 cells, the two sites at least 0.3 points
-    above TokAlign+SAR (the margin of docs/heldout_test_plan_extra.md, as for ETA)."""
-    H = json.loads((ROOT / 'results' / 'paper_numbers.json').read_text())['extra']['sar_held3']
-    assert H['n_cells'] == 30 and len(H['per_cell']) == 12 and set(H['episodic']) == set(H['per_cell'])
+    """The SAR run on the fourth held-out set (Section E.4): the four arms alone and with NEO at the head on 30 cells, the two sites at least
+    0.3 points above TokAlign+SAR (the margin of docs/heldout_test_plan_extra.md, as for ETA)."""
+    H = json.loads((ROOT / 'results' / 'paper_numbers.json').read_text())['extra']['sar_held4']
+    assert H['n_cells'] == 30 and len(H['per_cell']) == 8 and set(H['episodic']) == set(H['per_cell'])
     assert H['episodic']['tok+sar+place_b6'] >= H['episodic']['tok+sar'] + 0.3
 
 

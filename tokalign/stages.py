@@ -84,8 +84,8 @@ class StageConfig:
     ema_neo: float | None = None     # None = cumulative NEO; 0.5 = NEO-EMA on streams
     ema_headcov: float | None = None  # None = cumulative; 0.1 on streams
     n0_between_images: int = 64      # prior strength of the between-image covariance (hierarchical map), in images
-    refresh_every: int = 1           # recompute the maps every k batches (16 in the fast setting)
-    fp32: bool = False               # float32 statistics and eigendecompositions (fast setting)
+    refresh_every: int = 1           # recompute the maps every k batches (the report's runs: every batch)
+    fp32: bool = False               # float32 statistics and eigendecompositions (the report's runs: float64)
     gate_spec: float = 0.4
     gate_mean: float = 0.3
 

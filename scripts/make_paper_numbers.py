@@ -20,7 +20,6 @@ ROOT = Path(__file__).resolve().parents[1]
 SCORES = ROOT / 'results' / 'scores'
 OUT = ROOT / 'results' / 'paper_numbers.json'
 FORWARD = ('neo', 'tok', 'headcov', 'tok+headcov')
-WALLCLOCK = ('neo', 'stack_k1', 'stack_k16_fp32', 'stack_k16_fp32_stats32', 'eta')
 
 
 def load(name):
@@ -38,7 +37,7 @@ def build():
     sar = load('sar_design_vitb')
     foa2k, foa6k = load('foa_design_vitb'), load('foa_design_extended_vitb')
     pea3k, pea20k = load('pea_design_vitb'), load('pea_design_vitb_src20k')
-    timing, filters = load('timing_design_vitb'), load('patch_filters_design_vitb')
+    filters = load('patch_filters_design_vitb')
     abl = fo['design_vitb_ablations']['mean_30_cells']
     D = {}
     D['design_vitb'] = {
@@ -50,8 +49,6 @@ def build():
         'ablation': {'src50': fo['design_vitb_src50']['mean_30_cells']['tok+headcov'], 'src300': fo['design_vitb_src300']['mean_30_cells']['tok+headcov'],
                      'src3000': fo['design_vitb']['mean_30_cells']['tok+headcov'],
                      **pick(abl, ('stack_lam0', 'stack_lam0.3', 'stack_n0x16', 'stack_headn0x4', 'tok_only_nohead'))},
-        'wallclock': {**{a: {'ms_per_batch': timing[a]['ms_per_batch'], 'x_neo': timing[a]['x_neo'], 'acc_6cells': timing[a]['acc_cells']} for a in WALLCLOCK},
-                      '_run': 'E5c, one run, 2026-10-28, results/spa/bench_summary_e5c.json'},
         'per_family_vs_neo_eta': eta['design_vitb']['per_family_vs_eta_neo'],
         'per_cell_episodic': pick(fo['design_vitb']['per_cell'], FORWARD)}
     D['design_vits'] = {'episodic': {**pick(fo['design_vits']['mean_30_cells'], FORWARD), **eta['design_vits']['mean_30_cells']},
@@ -67,6 +64,10 @@ def build():
     D['extra'] = extra()
     D['rule'] = rule()
     D['ca'] = models_datasets()
+    # the images of every benchmark, checked against the run records (scripts/analysis/check_splits.py)
+    sc = load('split_check')
+    D['splits'] = {**pick(sc, ('imagenet', 'r', 'sketch', 'files', 'pairing', 'source_stats')),
+                   'runs': {k: sc['runs'][k] for k in ('manifests', 'logits_files', 'mismatches', 'missing_files')}}
     return D
 
 
@@ -79,6 +80,9 @@ def two_site(eta_design):
     sw, swe = load('forward_only_design_vitb_sweep'), load('eta_design_vitb_sweep')
     h3, e3, s3 = load('forward_only_heldout3_vitb'), load('eta_heldout3_vitb'), load('streams_heldout3_vitb')
     h3s, e3s = load('forward_only_heldout3_vits'), load('eta_heldout3_vits')
+    # the primary test images (heldout4) of both backbones: the forward-only arms and ETA with the main path's maps inside
+    h4, e4 = load('forward_only_heldout4_vitb_exit'), load('eta_heldout4_vitb')
+    h4s, e4s = load('forward_only_heldout4_vits_two_site'), load('eta_heldout4_vits')
     dr, sel = load('drift_by_depth_design_vitb'), load('site_selection_design_vitb')
     cells = [c for c in d['per_cell']['neo'] if c != 'clean']
     # the alignment at one site alone, per cell: the pixel site is TokAlign, block k the arm place_bk (the main-path run holds b6)
@@ -97,6 +101,7 @@ def two_site(eta_design):
          'held3_vitb': {**held(h3, e3), 'streams': s3['table'], 'cont5_seg': seg('cont5'), 'cleanret_seg': seg('cleanret'),
                         'gate_cleanret': {a: r['gate_on_per_seg'] for a, r in st['cleanret'].items() if 'gate_on_per_seg' in r}},
          'held3_vits': held(h3s, e3s),
+         'held4_vitb': held(h4, e4), 'held4_vits': held(h4s, e4s),
          'drift_vitb': {'k_batches': dr['k'], 'sites': dr['sites'],
                         'z_spec_first_k': {c: {s: dr['cells'][c]['frozen'][s]['spec']['z_first_k'] for s in dr['sites']} for c in dr['cells']},
                         'z_spec_first_k_after_tok': {c: {s: dr['cells'][c]['tok'][s]['spec']['z_first_k'] for s in dr['sites']} for c in dr['cells']},
@@ -123,16 +128,14 @@ def hier():
 def early_exit():
     """The adaptive site choice per image (docs/heldout_test_plan_exit.md): the early-exit arms on the design split (ImageNet-C,
     ImageNet-C-bar) with the pixel-plus-one-block design runs they were chosen from, the heldout4 test (scored once, both
-    benchmarks, one clean cell), and the timing run."""
+    benchmarks, one clean cell)."""
     def fo(name):
         f = load(name)
         return {'episodic': f['mean_30_cells'], 'clean': f['clean'], 'per_cell': f['per_cell'], 'cells': f['cells'], 'n_cells': f['n_cells'],
                 **({'routed': f['routed_fraction'], 'routed_mean': f['routed_fraction_mean']} if 'routed_fraction' in f else {})}
-    t = load('timing_design_vitb_exit')
     return {'design': {'inc': fo('forward_only_design_vitb_exit'), 'cbar': fo('forward_only_design_vitb_cbar_exit')},
             'blocks': {'inc': fo('forward_only_design_vitb_select'), 'cbar': fo('forward_only_design_vitb_cbar_select')},
             'held4': {'inc': fo('forward_only_heldout4_vitb_exit'), 'cbar': fo('forward_only_heldout4_vitb_cbar_exit')},
-            'timing': {a: {'ms_per_batch': t[a]['ms_per_batch'], 'x_neo': t[a]['x_neo'], 'acc_6cells': t[a]['acc_cells']} for a in t if isinstance(t[a], dict) and 'ms_per_batch' in t[a]},
             'slices': {**{sl: fo(f'forward_only_{sl}_vitb_exit') for sl in ('heldout', 'heldout2', 'heldout3')}, 'cbar_heldout3': fo('forward_only_heldout3_vitb_cbar_exit'),
                        '_run': 'the gated early-exit arms (pair_gated exit_b9_gated exit_b5b9_gated) on the three earlier ImageNet-C held-out slices and on ImageNet-C-bar heldout3, after the heldout4 verdict, for ranges (2026-11-10)'},
             'controls': {'inc': fo('forward_only_heldout4_vitb_exitctl'), 'cbar': fo('forward_only_heldout4_vitb_cbar_exitctl'),
@@ -144,7 +147,7 @@ def early_exit():
             'site_choice': {k: pick(load(f'site_choice_design_vitb{sfx}'), ('pair', 'oracle_per_cell', 'oracle_gain', 'per_cell_entropy_choice', 'per_cell_entropy_choice_gain', 'chosen_arm_counts', 'per_image_mixtures', 'fixed_mean', 'controls', 'second_opinions', 'label_free', 'k_warmup')) for k, sfx in (('inc', ''), ('cbar', '_cbar'))},
             '_run': 'run_forward_only.py --arms exit_b9 exit_b5b9 exit_b5b9_gated pair_gated (design, tag _exit / _cbar_exit) and --arms neo tok place_b6 '
                     'tok+place_b6 tok+place_b6+headcov pair_gated exit_b9_gated exit_b5b9_gated --split heldout4 (scored once), 2026-11-10; the pixel-plus-one-block '
-                    'design runs tok+place_b1..b12 (tag _select / _cbar_select, 2026-11-09/10); time_batches.py --tag _exit'}
+                    'design runs tok+place_b1..b12 (tag _select / _cbar_select, 2026-11-09/10)'}
 
 
 def rule():
@@ -165,7 +168,7 @@ def rule():
                                  ('inc_abl', 'forward_only_heldout4_vitb_rule_abl'), ('cbar_abl', 'forward_only_heldout4_vitb_cbar_rule_abl'),
                                  ('inc_small', 'forward_only_heldout4_vitb_rule_small'), ('cbar_small', 'forward_only_heldout4_vitb_cbar_rule_small'),
                                  ('inc_ctl', 'forward_only_heldout4_vitb_rule_ctl'), ('cbar_ctl', 'forward_only_heldout4_vitb_cbar_rule_ctl'))}   # other pairs of branch blocks, after the review
-    vits = {k: fo(n) for k, n in (('sweep', 'forward_only_design_vits_rule_sweep'), ('held3', 'forward_only_heldout3_vits_rule'))}
+    vits = {k: fo(n) for k, n in (('sweep', 'forward_only_design_vits_rule_sweep'), ('held3', 'forward_only_heldout3_vits_rule'), ('held4', 'forward_only_heldout4_vits_rule'))}
     for k, n in (('pick_t6', 'site_choice_design_vits_rule_t6'), ('pick', 'site_choice_design_vits_rule')):
         vits[k] = lf(n) if (SCORES / f'{n}.json').exists() else None
     slices = {k: fo(n) for k, n in (('heldout', 'forward_only_heldout_vitb_rule'), ('heldout2', 'forward_only_heldout2_vitb_rule'), ('heldout3', 'forward_only_heldout3_vitb_rule'),
@@ -174,10 +177,10 @@ def rule():
     views = {k: fo(n) for k, n in (('inc', 'forward_only_heldout4_vitb_rule_views'), ('cbar', 'forward_only_heldout4_vitb_cbar_rule_views'))}   # the main path on three views of the same unsure images (after the review)
     streams = pick(load('streams_heldout4_vitb_rule'), ('table',)) if (SCORES / 'streams_heldout4_vitb_rule.json').exists() else None
     streams_eta = pick(load('streams_heldout4_vitb_eta'), ('table',)) if (SCORES / 'streams_heldout4_vitb_eta.json').exists() else None   # ETA and SAR on the same streams, after the review
-    # the timing run with every row of the report's first table (NEO, TokAlign alone, the main path, blocks 5/9, the calibrated
-    # cascade, each branch alone, random images, ETA, SAR)
-    timing = load('timing_design_vitb_ablations')
-    others = load('timing_design_vitb_others') if (SCORES / 'timing_design_vitb_others.json').exists() else None
+    # the timing run of every row with a time in Table 1 and tab:others, each in the setting of its accuracy runs (NEO, TokAlign alone,
+    # the main path ungated and gated, the calibrated cascade, each branch alone, random images, ETA with NEO, SAR with NEO)
+    timing = load('timing_heldout4_vitb_tables')       # six cells of the fourth held-out set (scripts/cost/time_batches.py --split heldout4)
+    others = load('timing_heldout4_vitb_others')       # the same cells (scripts/cost/time_others.py --split heldout4)
     # one calibration per shift from its first K design batches (64, 192 or 640 images), held out (addendum 5 for K=3): one scored file
     # per cell, the picks of that cell's first K design batches run on its heldout4 images; NEO per cell from the heldout4 exit file
     fewshot = {}
@@ -230,10 +233,12 @@ def models_datasets():
             for k in ('held', 'eta'):
                 if (SCORES / f"{names[k]}.json").exists():
                     f = load(names[k]); pair[k] = {'episodic': f['mean_30_cells'], 'clean': f['clean'], 'per_cell': f['per_cell'], 'routed': f.get('routed_fraction_mean', {}), 'routed_per_cell': f.get('routed_fraction', {}), 'n_cells': f['n_cells']}
+            if ds in ('r', 'sketch') and 'eta' in pair:            # the clean cell of ETA from the fourth held-out set's originals
+                pair['eta']['clean'] = load(names['eta'] + '_clean4')['clean']
             out[f'{model}_{ds}'] = pair
     # ETA with the calibrated stack inside (addendum 3) and ETA on ImageNet-C-bar for ViT-B/16 (addendum 4), on the held-out cells
-    # of each pair's row in the across-models table (ViT-B/16 and ViT-S/16 on ImageNet-C: heldout3, their ETA comparison's split)
-    stack_files = {'vitb_inc': 'eta_heldout3_vitb_stack', 'vits_inc': 'eta_heldout3_vits_stack', 'vitb_cbar': 'eta_heldout4_vitb_cbar_ca_stack'}
+    # of each pair's row in the across-models table (every corruption row on the primary test images, heldout4)
+    stack_files = {'vitb_inc': 'eta_heldout4_vitb_stack', 'vits_inc': 'eta_heldout4_vits_stack', 'vitb_cbar': 'eta_heldout4_vitb_cbar_ca_stack'}
     for model in ('vits', 'deitb', 'deits'):
         stack_files[f'{model}_cbar'] = f'eta_heldout4_{model}_cbar_ca_stack'
     for model in ('deitb', 'deits'):
@@ -245,6 +250,8 @@ def models_datasets():
     for key, name in stack_files.items():
         if (SCORES / f'{name}.json').exists():
             f = load(name); out['etastack'][key] = {'episodic': f['mean_30_cells'], 'clean': f['clean'], 'routed': f.get('routed_fraction_mean', {}), 'n_cells': f['n_cells'], 'file': name}
+            if key.endswith(('_r', '_sketch')):                       # as above, the clean cell from the fourth held-out set's originals
+                out['etastack'][key]['clean'] = load(name + '_clean4')['clean']
     if (SCORES / 'eta_heldout4_vitb_cbar_ca.json').exists():
         f = load('eta_heldout4_vitb_cbar_ca'); out['eta_vitb_cbar'] = {'episodic': f['mean_30_cells'], 'clean': f['clean'], 'n_cells': f['n_cells']}
     out['_run'] = 'scripts/cvpr/course_ca.sh of the research repository: compute_source_stats.py --blocks; run_forward_only.py --split design (--dataset r|sketch) --arms neo tok place_b6 tok+place_b1..b12; site_choice.py --trunk 6 then --trunk <pick>; run_forward_only.py --split heldout4|heldout --arms neo tok tok+place_bT rule_tT_bEbL_gated rule_tT_bE_gated rule_tT_bL_gated --exit-theta <0.65 quantile>; run_gradient_host.py --method eta --arms eta tok+eta+place_bT (2026-11-11); ImageNet-C-bar via scripts/cvpr/course_cbar2.sh (tags _cbar_ca, heldout4); the stack inside ETA via course_etastack.sh / course_cbar2.sh etastack_* (--arms tok+eta+rule_tT_bEbL --exit-theta theta, tag _stack)'
@@ -252,25 +259,28 @@ def models_datasets():
 
 
 def extra():
-    """Supplementary tests of the main path with the head map (docs/heldout_test_plan_extra.md): the wall-clock run with the two-site
-    arms (six timing cells, one run), the per-cell accuracies of the SAR design run with the main-path arms (its means and clean
-    accuracies are under design_vitb with the other hosts), the heldout3 SAR run (scored once), and the ImageNet-C-bar runs (ten
+    """Supplementary tests of the main path with the head map (docs/heldout_test_plan_extra.md): the per-cell accuracies of the SAR design run with the main-path arms (its means and clean
+    accuracies are under design_vitb with the other hosts), the SAR run on the fourth held-out set (scored once), and the ImageNet-C-bar runs (ten
     corruptions disjoint from ImageNet-C, design and heldout3 splits)."""
-    t, s, h = load('timing_design_vitb_extra'), load('sar_design_vitb'), load('sar_heldout3_vitb')
+    s, h = load('sar_design_vitb'), load('sar_heldout4_vitb')
+    pea4, foa4 = load('pea_heldout4_vitb_src20k'), load('foa_heldout4_vitb')
+    assert h['n_cells'] == pea4['n_cells'] == foa4['n_cells'] == 30 and None not in pea4['clean'].values() and None not in foa4['clean'].values(),         'SAR, PEA and FOA on the 30 cells and the clean cell of the fourth held-out set'
     cb = {k: load(f'forward_only_{k}_vitb_cbar') for k in ('design', 'heldout3')}
     cbar = {k: {'episodic': c['mean_30_cells'], 'clean': c['clean'], 'per_cell': c['per_cell'], 'cells': c['cells'], 'n_cells': c['n_cells']}
             for k, c in cb.items()}
-    return {'timing': {a: {'ms_per_batch': t[a]['ms_per_batch'], 'x_neo': t[a]['x_neo'], 'acc_6cells': t[a]['acc_cells']} for a in t},
-            'sar_design': {'per_cell': s['per_cell'], 'n_cells': s['n_cells']},
-            'sar_held3': {'episodic': h['mean_30_cells'], 'clean': h['clean'], 'per_cell': h['per_cell'], 'n_cells': h['n_cells']},
+    return {'sar_design': {'per_cell': s['per_cell'], 'n_cells': s['n_cells']},
+            'pea_held4': {'episodic': pea4['mean_cells'], 'clean': pea4['clean']},
+            'foa_held4': {'episodic': foa4['mean_cells'], 'clean': foa4['clean']},
+            '_pea_foa_held4_run': 'run_pea.py --split heldout4 --src-split pea_source --n-src 20000 --tag _src20k and run_foa.py --split heldout4 --cells all '
+                                  '--n-eval 2000, one run each scored once, 2026-12-02/03',
+            'sar_held4': {'episodic': h['mean_30_cells'], 'clean': h['clean'], 'per_cell': h['per_cell'], 'n_cells': h['n_cells']},
             'cbar': {'design': cbar['design'], 'held3': cbar['heldout3'],
                      '_run': 'run_forward_only.py --arms neo tok place_b6 tok+place_b6 --cells clean <ImageNet-C-bar cells> --tag _cbar on the '
                              'design and heldout3 splits (the latter scored once), 2026-11-09; the key mean_30_cells of the scored files is the '
                              'mean over the 20 ImageNet-C-bar cells (10 corruptions x severities 3 and 5)'},
-            '_run': 'time_batches.py --tag _extra, one run, 2026-11-09, data/derived/course_two_site/runs/timing_design_vitb_extra.json',
             '_sar_run': 'run_gradient_host.py --method sar --split design --arms sar tok+sar sar+place_b6 tok+sar+place_b6, one run, 2026-11-09, '
                         'data/derived/course_two_site/runs/sar_design_vitb.json; the six arms of the earlier SAR run came out identical to the earlier scored file',
-            '_sar_held3_run': 'run_gradient_host.py --method sar --split heldout3, same arms, one run scored once, 2026-11-09, data/derived/course_two_site/runs/sar_heldout3_vitb.json'}
+            '_sar_held4_run': 'run_gradient_host.py --method sar --split heldout4, same arms, one run scored once, 2026-12-02, data/derived/course_two_site/runs/sar_heldout4_vitb.json'}
 
 
 def main():

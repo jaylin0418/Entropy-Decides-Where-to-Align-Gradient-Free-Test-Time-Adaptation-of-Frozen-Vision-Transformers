@@ -17,11 +17,16 @@ labeled-search cascade) and `rule_` (the calibrated cascade), and `trunk` in the
 | `results/scores/forward_only_design_vitb`, `eta_design_vitb`, `sar_design_vitb` | `results/spa/spa1.json`, `spa2.json`, `spa2_sar.json` |
 | `results/scores/foa_design_vitb`, `foa_design_extended_vitb` | `results/spa/spa3.json`, `spa3_n6000.json` |
 | `results/scores/pea_design_vitb{,_src20k}` | `results/spa/spa2_pea{,_src20k}.json` |
-| `results/scores/timing_design_vitb` | `results/spa/bench_summary_e5c.json` |
 | `results/scores/forward_only_design_vitb_ablations`, `patch_filters_design_vitb` | `results/spa/spa1_e6.json`, `results/wiener/wr1.json` |
 | `results/scores/block_alignment_design_vitb` | `results/regprobe/probe_a.json` |
 | the where-to-align, labeled-search, calibrated-cascade and model-dataset runs | made with this repository's scripts (research job scripts `scripts/cvpr/course*.sh`), outputs under `data/derived/course_two_site/` |
 | `--split heldout` / `heldout2` / `heldout3` / `heldout4` | the first to fourth held-out sets of the report |
+
+The held-out records in `docs/` also name score files that are not kept here, because the report uses none of their numbers:
+the two-level map (`*_hier`) and mixture (`site_mixture_*`) runs on the earlier held-out sets, the first runs on the first
+held-out set (`forward_only_heldout_vitb`, `eta_heldout_vitb`, whose shared arms the `*_heldout_vitb_two_site` files reproduce), and
+the earlier timing runs on dev cells (`timing_design_vitb_{exit,extra,branch}`). The report's times come from `timing_heldout4_vitb_{tables,others}`
+(`scripts/cost/time_batches.py` and `time_others.py` on six test cells).
 
 ## The code's terms against the report's
 

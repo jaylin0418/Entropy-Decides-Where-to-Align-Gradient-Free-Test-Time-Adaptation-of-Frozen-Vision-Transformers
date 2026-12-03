@@ -46,6 +46,7 @@ def main():
     ap.add_argument('--cells', choices=['sev5', 'all'], default='sev5')
     ap.add_argument('--arms', nargs='*', default=list(ARMS))
     ap.add_argument('--n-eval', type=int, default=N_EVAL, help='2000 or 6000 design images per cell')
+    ap.add_argument('--split', choices=['design', 'heldout4'], default='design', help='the test images: the dev split (2,000 or 6,000 per cell) or the primary held-out split (2,000)')
     ap.add_argument('--stats', required=True, help='source statistics of ViT-B/16 (for TokAlign)')
     ap.add_argument('--imagenet-val', required=True)
     ap.add_argument('--imagenet-c', required=True)
@@ -74,7 +75,8 @@ def main():
     clean = data.load_images(index, 'clean', src_idx, args.imagenet_c, args.cache_dir)
     foa.obtain_origin_stat([(models.to_input(clean[s:s + BATCH], dev), None) for s in range(0, len(clean), BATCH)])
     print(f'FOA source statistics from {len(clean)} images; {time.time() - t0:.0f}s', flush=True)
-    split = 'design' if n_eval <= 2000 else 'design_extended'
+    split = args.split if n_eval <= 2000 else 'design_extended'
+    assert split != 'design_extended' or args.split == 'design', 'the held-out split has 2,000 images per cell'
     idx = data.split_indices(split)[:n_eval]
     out_dir, store = Path(args.out_dir), Path(args.out_dir) / 'logits'
     store.mkdir(parents=True, exist_ok=True)

@@ -2,8 +2,8 @@
 benchmark cells from the saved logits. (Research name: scripts/spa/score_bench.py, which wrote
 results/spa/bench_summary*.json.)
 
-    python scripts/cost/score_timing.py --runs runs/timing_design_vitb.json --imagenet-val $IMAGENET_VAL \\
-        --out results/scores/timing_design_vitb.json
+    python scripts/cost/score_timing.py --runs runs/timing_heldout4_vitb_tables.json --imagenet-val $IMAGENET_VAL \\
+        --out results/scores/timing_heldout4_vitb_tables.json
 """
 from __future__ import annotations
 

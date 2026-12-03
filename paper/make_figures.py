@@ -219,9 +219,9 @@ fig.text(tx(0.01), (YT + BH / 2) / H, 'main\npath', ha='left', va='center')
 fig.text(tx(0.01), (YM + BH / 2) / H, 'branch,\nblock 11', ha='left', va='center', linespacing=1.0)
 fig.text(tx(0.01), (YB + BH / 2) / H, 'branch,\nblock 4', ha='left', va='center', linespacing=1.0)
 NEO0, NEO1, HX0, HX1, MX0, MX1 = 2.20, 2.48, 2.54, 2.88, 2.54, 3.12
-fbox(0.40, 0.60, YT, 'gate', fc=LAY_FILL, ec=LAY); farrow(0.60, YT + BH / 2, 0.66, YT + BH / 2)
-fbar(0.66, YT, TOK); fbox(0.73, 0.92, YT, 'emb.'); farrow(0.92, YT + BH / 2, 0.98, YT + BH / 2)
-fbox(0.98, 1.27, YT, '1–4'); farrow(1.27, YT + BH / 2, 1.33, YT + BH / 2)
+fbox(0.33, 0.58, YT, 'gate', fc=LAY_FILL, ec=LAY); farrow(0.58, YT + BH / 2, 0.64, YT + BH / 2)
+fbar(0.64, YT, TOK); fbox(0.71, 0.96, YT, 'emb.'); farrow(0.96, YT + BH / 2, 1.02, YT + BH / 2)
+fbox(1.02, 1.27, YT, '1–4'); farrow(1.27, YT + BH / 2, 1.33, YT + BH / 2)
 fbox(1.33, 1.55, YT, '5–6'); fbar(1.56, YT, LAY); fbox(1.63, 2.14, YT, '7–12'); farrow(2.14, YT + BH / 2, NEO0, YT + BH / 2)
 fbox(NEO0, NEO1, YT, 'NEO', fc='white'); farrow(NEO1, YT + BH / 2, HX0, YT + BH / 2)
 fbox(HX0, HX1, YT, r'$H>\theta$?', fc=LAY_FILL, ec=LAY)
@@ -305,7 +305,7 @@ for b, col, mk, lab in (('inc', C['accent'], 'o', 'ImageNet-C'), ('cbar', C['hos
     per = SS[b]['per_cell_first_k_batches']; Ks = sorted(int(k) for k in per)
     b2.plot([per[str(k)]['images_per_cell'] for k in Ks], [per[str(k)]['gain_over_pair'] for k in Ks], marker=mk, ms=3, lw=1.0, color=col, label=lab)
     b2.axhline(SS[b]['full_rule']['gain_over_pair'], color=col, lw=0.6, ls=':')
-b1.set_xscale('log'); b1.set_xticks([64, 128, 192, 320, 640, 1280, 2000]); b1.set_xticklabels(['64', '128', '192', '320', '640', '1280', '2000']); b1.minorticks_off()
+b1.set_xscale('log'); b1.set_xticks([64, 128, 192, 320, 640, 1280, 2000]); b1.set_xticklabels(['64', '128', '192', '320', '640', '1,280', '2,000']); b1.minorticks_off()
 b1.set_xlabel('calibration images per cell, one choice per benchmark'); b1.set_ylabel('gain over the main path (pt)'); b1.set_title('(a) one calibration for a whole benchmark', loc='left')
 b2.set_xscale('log'); b2.set_xticks([64, 128, 192, 320, 640]); b2.set_xticklabels(['64', '128', '192', '320', '640']); b2.minorticks_off()
 b2.set_xlabel('calibration images per cell (the first batches of 64)'); b2.set_title('(b) one calibration per cell', loc='left')
@@ -315,21 +315,26 @@ ylo, yhi = b1.get_ylim(); b1.set_ylim(ylo, yhi + 0.3 * (yhi - ylo))   # room abo
 b1.legend(loc='upper left', ncol=2, handlelength=1.6, columnspacing=1.0, borderaxespad=0.1)
 save(fig, 'calibration_size')
 # ---------- Figure (supplement): accuracy against compute (forward passes, paper/compute_cost.py) and against time per batch
-# on the six timing cells (rule/timing and rule/timing_others): NEO, TokAlign, the main path (ours, base), the cascade (ours,
-# full), the random-image control, ETA, SAR, PEA, PEA with views, FOA.
+# (rule/timing and rule/timing_others, six test cells, every method timed in the setting of its accuracy runs), each point at its accuracy on
+# the 30 test cells of tab:others (Table 1 for the random-image control): NEO, TokAlign, the main path (gated, as in Table 1 and tab:others), the cascade,
+# the random-image control, ETA and SAR with NEO, PEA, PEA with views, FOA.
 import sys as _sys; _sys.path.insert(0, str(Path(__file__).resolve().parent))
 from compute_cost import VITB_GMACS, forward_passes
 TM, TO = D['rule']['timing'], D['rule']['timing_others']; RL4 = D['rule']['held4']; EX4 = D['exit']['held4']['inc']
+H4, XT = D['two_site']['held4_vitb']['episodic'], D['extra']
+ACC = {'neo': H4['neo'], 'tok': H4['tok'], 'pair': EX4['episodic']['pair_gated'], 'b4b11': RL4['inc']['episodic']['rule_t6_b4b11_gated'],
+       'random': D['rule']['random']['inc']['episodic']['rule_t6_b4b11_random_gated'], 'eta': H4['eta+neo'], 'sar': XT['sar_held4']['episodic']['sar+neo'],
+       'pea': XT['pea_held4']['episodic']['pea'], 'peaviews': XT['pea_held4']['episodic']['pea_aug'], 'foa': XT['foa_held4']['episodic']['foa']}
 FP = forward_passes(RL4['inc']['routed']['rule_t6_b4b11_gated'], RL4['inc_abl']['routed']['rule_t6_b4_gated'], RL4['inc_abl']['routed']['rule_t6_b11_gated'],
                     D['rule']['random']['inc']['routed']['rule_t6_b4b11_random_gated'], np.mean([f for c, f in EX4['routed']['exit_b5b9_gated'].items() if c != 'clean']))
 pts = [  # (label, compute key, timing entry, colour, marker, filled, label placement for (a) and (b): ('offset', dx, dy) in points or ('data', x, y) with a leader line)
     ('NEO', 'neo', TM['neo'], C['host_dark'], 'o', True, ('offset', 0, -8), ('offset', 0, -8)),
-    ('TokAlign', 'tok', TM['tok_k16_fp32_stats32'], C['accent'], 'o', True, ('data', 1.3, 62.6), ('data', 1.3, 62.6)),
-    ('main path', 'pair', TM['pair_k16_fp32_stats32'], C['accent'], 'o', True, ('data', 1.3, 64.6), ('data', 1.3, 64.6)),
-    ('cascade', 'b4b11', TM['rule_t6_b4b11_k16_fp32_stats32'], C['accent'], 'o', True, ('data', 1.9, 68.4), ('data', 2.0, 68.4)),
-    ('random images', 'random', TM['rule_t6_b4b11_random_k16_fp32_stats32'], C['accent'], 'o', False, ('data', 2.0, 66.4), ('data', 2.1, 66.4)),
-    ('ETA', 'eta', TM['eta'], C['host_dark'], 's', True, ('offset', 0, -8), ('offset', 0, -8)),
-    ('SAR', 'sar', TM['sar'], C['host_dark'], 's', True, ('offset', 7, -3), ('offset', 7, -3)),
+    ('TokAlign', 'tok', TM['tok'], C['accent'], 'o', True, ('data', 1.3, 62.6), ('data', 1.06, 62.4)),
+    ('main path', 'pair', TM['pair_gated'], C['accent'], 'o', True, ('data', 1.3, 64.6), ('data', 1.06, 68.0)),
+    ('cascade', 'b4b11', TM['rule_t6_b4b11_gated'], C['accent'], 'o', True, ('data', 1.9, 68.4), ('data', 3.6, 69.2)),
+    ('random images', 'random', TM['rule_t6_b4b11_random_gated'], C['accent'], 'o', False, ('data', 2.0, 66.4), ('data', 3.6, 65.6)),
+    ('ETA', 'eta', TM['eta+neo'], C['host_dark'], 's', True, ('offset', 0, -8), ('offset', 0, -8)),
+    ('SAR', 'sar', TM['sar+neo'], C['host_dark'], 's', True, ('offset', 7, -3), ('offset', 7, -3)),
     ('PEA', 'pea', TO['pea'], C['host_dark'], 'o', True, ('offset', 0, 6), ('offset', 0, 6)),
     ('PEA with views', 'peaviews', TO['pea_aug'], C['host_dark'], 'o', True, ('offset', 0, -8), ('offset', 0, -8)),
     ('FOA', 'foa', TO['foa'], C['host_dark'], 'o', True, ('offset', 0, 6), ('offset', 0, 6)),
@@ -338,7 +343,7 @@ fig, (a1, a2) = plt.subplots(1, 2, figsize=(FULL, 2.4), layout='constrained', sh
 for ax, panel in ((a1, 0), (a2, 1)):
     xs_, ys_ = [], []
     for lab, key, t, col, mk, filled, place_a, place_b in pts:
-        x = FP[key] * VITB_GMACS if panel == 0 else t['x_neo']; y = t['acc_6cells']; place = place_a if panel == 0 else place_b
+        x = FP[key] * VITB_GMACS if panel == 0 else t['x_neo']; y = ACC[key]; place = place_a if panel == 0 else place_b
         ax.scatter([x], [y], marker=mk, s=28, facecolors=col if filled else 'white', edgecolors=col, linewidths=1.0, zorder=3)
         if place[0] == 'offset':
             dx, dy = place[1:]
@@ -355,7 +360,7 @@ for ax, panel in ((a1, 0), (a2, 1)):
         ax.set_xlim(0.85, 45); ax.set_xticks([1, 2, 3, 5, 10, 30]); ax.set_xticklabels(['1', '2', '3', '5', '10', '30'])
     ax.grid(True, color=C['grid'], lw=0.5); ax.set_axisbelow(True)
     ax.set_ylim(min(ys_) - 1.5, max(ys_) + 2.5)
-a1.set_xlabel('GMACs per image (log scale)'); a1.set_ylabel('top-1 (%) on the six cells')
+a1.set_xlabel('GMACs per image (log scale)'); a1.set_ylabel('top-1 (%), 30 test cells')
 a2.set_xlabel('time per batch relative to NEO (log scale)')
 a1.set_title('(a) accuracy against compute', loc='left'); a2.set_title('(b) accuracy against wall-clock time', loc='left')
 save(fig, 'frontier')

@@ -1,0 +1,43 @@
+{
+ "n_cells": 0,
+ "mean_30_cells": {
+  "eta": NaN,
+  "eta+neo": NaN,
+  "eta+headcov": NaN,
+  "tok+eta+place_b7": NaN,
+  "tok+eta+place_b7+neo": NaN,
+  "tok+eta+place_b7+headcov": NaN
+ },
+ "clean": {
+  "eta": 81.69999999999999,
+  "eta+neo": 81.89999999999999,
+  "eta+headcov": 80.45,
+  "tok+eta+place_b7": 81.85,
+  "tok+eta+place_b7+neo": 81.5,
+  "tok+eta+place_b7+headcov": 80.5
+ },
+ "forward_only_reference": {},
+ "eta_updated_samples_mean": NaN,
+ "per_family_vs_eta_neo": {},
+ "routed_fraction_mean": {},
+ "per_cell": {
+  "eta": {
+   "clean": 81.69999999999999
+  },
+  "eta+neo": {
+   "clean": 81.89999999999999
+  },
+  "eta+headcov": {
+   "clean": 80.45
+  },
+  "tok+eta+place_b7": {
+   "clean": 81.85
+  },
+  "tok+eta+place_b7+neo": {
+   "clean": 81.5
+  },
+  "tok+eta+place_b7+headcov": {
+   "clean": 80.5
+  }
+ }
+}

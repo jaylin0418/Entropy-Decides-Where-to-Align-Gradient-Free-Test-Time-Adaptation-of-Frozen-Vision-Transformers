@@ -29,9 +29,10 @@ SEED = 0                                                              # every in
 INC = [f'{c}-{s}' for c in data.CORRUPTIONS for s in (3, 5)]
 CELLS = {'inc': INC, 'cbar': list(data.CBAR_CELLS), 'r': [f'r-h{k}' for k in (1, 2, 3)], 'sketch': [f'sketch-h{k}' for k in (1, 2, 3)]}
 # the held-out run of every row of Table 3 and Table S1: (cascade file prefix, main-path file prefix, calibration source)
-PAIRS = {'vitb_inc': ('forward_only_heldout3_vitb_rule_rule_t6_b4b11_gated', 'forward_only_heldout3_vitb_tok+place_b6', 'site_choice_design_vitb', 6),
+# (every corruption row on the primary test images, heldout4)
+PAIRS = {'vitb_inc': ('forward_only_heldout4_vitb_rule_rule_t6_b4b11_gated', 'forward_only_heldout4_vitb_exit_tok+place_b6', 'site_choice_design_vitb', 6),
          'vitb_cbar': ('forward_only_heldout4_vitb_cbar_rule_rule_t7_b5b11_gated', 'forward_only_heldout4_vitb_cbar_rule_tok+place_b7', 'site_choice_design_vitb_cbar_t7', 7),
-         'vits_inc': ('forward_only_heldout3_vits_rule_rule_t6_b4b11_gated', 'forward_only_heldout3_vits_tok+place_b6', 'site_choice_design_vits_rule', 6)}
+         'vits_inc': ('forward_only_heldout4_vits_rule_rule_t6_b4b11_gated', 'forward_only_heldout4_vits_two_site_tok+place_b6', 'site_choice_design_vits_rule', 6)}
 
 
 def load(L, prefix, cell, index, ids=False):

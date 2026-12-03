@@ -1,0 +1,374 @@
+{
+ "imagenet": {
+  "n": {
+   "design": 2000,
+   "source": 3000,
+   "heldout": 2000,
+   "heldout2": 2000,
+   "heldout3": 2000,
+   "heldout4": 2000,
+   "pea_source": 20000,
+   "source_extended": 4000
+  },
+  "overlap": {
+   "design&source": 0,
+   "design&heldout": 0,
+   "design&heldout2": 0,
+   "design&heldout3": 0,
+   "design&heldout4": 0,
+   "design&pea_source": 0,
+   "design&source_extended": 0,
+   "source&heldout": 0,
+   "source&heldout2": 0,
+   "source&heldout3": 0,
+   "source&heldout4": 0,
+   "source&pea_source": 0,
+   "source&source_extended": 3000,
+   "heldout&heldout2": 0,
+   "heldout&heldout3": 0,
+   "heldout&heldout4": 0,
+   "heldout&pea_source": 0,
+   "heldout&source_extended": 0,
+   "heldout2&heldout3": 0,
+   "heldout2&heldout4": 0,
+   "heldout2&pea_source": 0,
+   "heldout2&source_extended": 0,
+   "heldout3&heldout4": 0,
+   "heldout3&pea_source": 0,
+   "heldout3&source_extended": 0,
+   "heldout4&pea_source": 0,
+   "heldout4&source_extended": 0,
+   "pea_source&source_extended": 0
+  }
+ },
+ "r": {
+  "total_images": 30000,
+  "classes": 200,
+  "dev": 6000,
+  "test": 6000,
+  "dev&test": 0,
+  "cells": {
+   "r-d1": 2000,
+   "r-d2": 2000,
+   "r-d3": 2000,
+   "r-h1": 2000,
+   "r-h2": 2000,
+   "r-h3": 2000
+  }
+ },
+ "sketch": {
+  "total_images": 50889,
+  "classes": 1000,
+  "dev": 6000,
+  "test": 6000,
+  "dev&test": 0,
+  "cells": {
+   "sketch-d1": 2000,
+   "sketch-d2": 2000,
+   "sketch-d3": 2000,
+   "sketch-h1": 2000,
+   "sketch-h2": 2000,
+   "sketch-h3": 2000
+  }
+ },
+ "runs": {
+  "manifests": 309,
+  "logits_files": 13445,
+  "mismatches": [],
+  "missing_files": 0,
+  "by_split": {
+   "design|vitb|inc": {
+    "manifests": 24,
+    "files": 3962,
+    "inc_cells": 30,
+    "cbar_cells": 20,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "heldout2|vitb|inc": {
+    "manifests": 4,
+    "files": 465,
+    "inc_cells": 30,
+    "cbar_cells": 0,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "heldout3|vitb|inc": {
+    "manifests": 12,
+    "files": 840,
+    "inc_cells": 30,
+    "cbar_cells": 20,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "heldout3|vits|inc": {
+    "manifests": 5,
+    "files": 558,
+    "inc_cells": 30,
+    "cbar_cells": 0,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "heldout4|deitb|inc": {
+    "manifests": 6,
+    "files": 468,
+    "inc_cells": 30,
+    "cbar_cells": 20,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "heldout4|deits|inc": {
+    "manifests": 6,
+    "files": 468,
+    "inc_cells": 30,
+    "cbar_cells": 20,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "heldout4|vitb|inc": {
+    "manifests": 178,
+    "files": 1984,
+    "inc_cells": 30,
+    "cbar_cells": 20,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "heldout4|vits|inc": {
+    "manifests": 7,
+    "files": 561,
+    "inc_cells": 30,
+    "cbar_cells": 20,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "heldout|deitb|r": {
+    "manifests": 5,
+    "files": 39,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "heldout|deitb|sketch": {
+    "manifests": 5,
+    "files": 39,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "heldout|deits|r": {
+    "manifests": 5,
+    "files": 39,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "heldout|deits|sketch": {
+    "manifests": 5,
+    "files": 39,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "heldout|vitb|r": {
+    "manifests": 6,
+    "files": 52,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "heldout|vitb|sketch": {
+    "manifests": 5,
+    "files": 39,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "heldout|vitb|inc": {
+    "manifests": 4,
+    "files": 465,
+    "inc_cells": 30,
+    "cbar_cells": 0,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "heldout|vits|r": {
+    "manifests": 5,
+    "files": 39,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "heldout|vits|sketch": {
+    "manifests": 5,
+    "files": 39,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "heldout4|vit_base_patch16_224.augreg_in21k_ft_in1k|inc": {
+    "manifests": 1,
+    "files": 62,
+    "inc_cells": 30,
+    "cbar_cells": 0,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "design|deitb|inc": {
+    "manifests": 2,
+    "files": 780,
+    "inc_cells": 30,
+    "cbar_cells": 20,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "design|deitb|r": {
+    "manifests": 1,
+    "files": 60,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "design|deitb|sketch": {
+    "manifests": 1,
+    "files": 60,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "design|deits|inc": {
+    "manifests": 2,
+    "files": 780,
+    "inc_cells": 30,
+    "cbar_cells": 20,
+    "natural_cells": 0,
+    "clean": true
+   },
+   "design|deits|r": {
+    "manifests": 1,
+    "files": 60,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "design|deits|sketch": {
+    "manifests": 1,
+    "files": 60,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "design|vitb|r": {
+    "manifests": 4,
+    "files": 216,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "design|vitb|sketch": {
+    "manifests": 4,
+    "files": 216,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "design|vits|r": {
+    "manifests": 1,
+    "files": 60,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "design|vits|sketch": {
+    "manifests": 1,
+    "files": 60,
+    "inc_cells": 0,
+    "cbar_cells": 0,
+    "natural_cells": 3,
+    "clean": true
+   },
+   "design|vits|inc": {
+    "manifests": 3,
+    "files": 935,
+    "inc_cells": 30,
+    "cbar_cells": 20,
+    "natural_cells": 0,
+    "clean": true
+   }
+  }
+ },
+ "files": {
+  "inc|design": {
+   "versions": 60000,
+   "absent": 0
+  },
+  "inc|heldout4": {
+   "versions": 60000,
+   "absent": 0
+  },
+  "cbar|design": {
+   "versions": 40000,
+   "absent": 0
+  },
+  "cbar|heldout4": {
+   "versions": 40000,
+   "absent": 0
+  }
+ },
+ "pairing": {
+  "inc|design": {
+   "cell": "brightness-3",
+   "sample": 200,
+   "top1_same_id": 1.0,
+   "corr_same_id_mean": 0.96731779568592,
+   "corr_other_id_mean": 0.021006159024943103
+  },
+  "cbar|design": {
+   "cell": "brownish_noise-3",
+   "sample": 200,
+   "top1_same_id": 1.0,
+   "corr_same_id_mean": 0.9707186700899575,
+   "corr_other_id_mean": 0.02231494438635944
+  },
+  "inc|heldout4": {
+   "cell": "brightness-3",
+   "sample": 200,
+   "top1_same_id": 1.0,
+   "corr_same_id_mean": 0.965015493992677,
+   "corr_other_id_mean": 0.0013672738422103414
+  },
+  "cbar|heldout4": {
+   "cell": "brownish_noise-3",
+   "sample": 200,
+   "top1_same_id": 1.0,
+   "corr_same_id_mean": 0.9700301570444901,
+   "corr_other_id_mean": 0.001909491868431882
+  }
+ },
+ "source_stats": {
+  "source": {
+   "max_abs_diff_mean": 3.4201510096254495e-08,
+   "max_abs_diff_cov": 2.816742661337912e-08
+  },
+  "design": {
+   "max_abs_diff_mean": 0.012821432484858689,
+   "max_abs_diff_cov": 0.010833591239458873
+  },
+  "saved_n_images": 3000,
+  "cov_scale": 0.31425280800987165
+ }
+}

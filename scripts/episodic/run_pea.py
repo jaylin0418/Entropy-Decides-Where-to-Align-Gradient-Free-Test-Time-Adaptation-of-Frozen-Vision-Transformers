@@ -63,6 +63,7 @@ def main():
     ap.add_argument('--model', choices=['vitb', 'vits'], default='vitb')
     ap.add_argument('--arms', nargs='*', default=list(ARMS))
     ap.add_argument('--cells', nargs='*', default=None, help='subset of cells (default clean + 30)')
+    ap.add_argument('--split', choices=['design', 'heldout4'], default='design', help='the test images: the dev split or the primary held-out split')
     ap.add_argument('--tag', default='', help='manifest suffix, e.g. _src20k')
     ap.add_argument('--src-split', default='source', help="clean images for PEA's source statistics: 'source' or 'pea_source'")
     ap.add_argument('--n-src', type=int, default=3000)
@@ -85,12 +86,12 @@ def main():
     with contextlib.redirect_stderr(io.StringIO()):
         means, vars_, sqrts = pea_mod.compute_source_stats_vit(model, SrcIter(clean, dev), dev, use_cls_only=False)
     print(f'PEA source statistics from {n_src} images: {time.time() - t0:.0f}s', flush=True)
-    idx = data.split_indices('design')[:n_eval]
+    idx = data.split_indices(args.split)[:n_eval]
     out_dir, store = Path(args.out_dir), Path(args.out_dir) / 'logits'
     store.mkdir(parents=True, exist_ok=True)
-    rec = {'model': args.model, 'batch': BATCH, 'n_eval': n_eval, 'split': 'design', 'pea': {**HP, 'group_size': model.embed_dim,
+    rec = {'model': args.model, 'batch': BATCH, 'n_eval': n_eval, 'split': args.split, 'pea': {**HP, 'group_size': model.embed_dim,
            'update_every': 1, 'source_images': n_src, 'source_split': args.src_split, 'upstream': PEA_COMMIT}, 'runs': {}}
-    name = f'pea_design_{args.model}{args.tag}{"_smoke" if args.smoke else ""}'
+    name = f'pea_{args.split}_{args.model}{args.tag}{"_smoke" if args.smoke else ""}'
     for cell in cells:
         imgs = data.load_images(index, cell, idx, args.imagenet_c, args.cache_dir)
         for arm in args.arms:

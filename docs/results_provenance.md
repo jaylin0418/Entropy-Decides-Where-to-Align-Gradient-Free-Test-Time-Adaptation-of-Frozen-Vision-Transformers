@@ -1,38 +1,36 @@
 # Results provenance
 
-Which score files and which steps of `reproduce_paper.sh` stand behind every table and figure of the report.
+Which score files and which steps of `reproduce_paper.sh` stand behind every table and figure of the report. All score files
+are in `results/scores/`. `scripts/make_paper_numbers.py` collects them into `results/paper_numbers.json`, `paper/make_numbers.py`
+turns that into the macros of `paper/numbers.tex` and `paper/make_figures.py` into the figures. `results/number_inventory.csv`
+goes one level further: one row per number printed in the report, with its macro, its path in `paper_numbers.json`, its score
+file and its steps.
 
-`results/number_inventory.csv` lists every number printed in the report (one row per occurrence): its macro key in
-`paper/numbers.tex`, the `results/paper_numbers.json` path or formula, the scored file and command that produced it, the
-steps of `reproduce_paper.sh` that regenerate it, and its status. Per table and figure:
+Split names in the file names: `design` is the dev split, `heldout4` the test split, and `heldout`, `heldout2`, `heldout3` the
+three earlier held-out sets of the stability check. For ImageNet-R and ImageNet-Sketch, `heldout` names their three test cells.
 
-The held-out plans in this directory quote the numbers of their time: the ImageNet-C-bar gain against the main path
-without its gate (+1.24, 70.23 against 68.99) and the first timing run (412 ms, 1.51x, NEO 273 ms). The report uses the
-gated main path of the same run (+1.20, 69.03) and the later timing run (405 ms, 1.49x, 271 ms, step C6). The models-datasets plan's addendum 5 records the per-shift
-ImageNet-C-bar calibration before its changed picks were run again under the final branch rule (+0.36 then, +0.45 in the report).
+| table or figure | score files | steps |
+|---|---|---|
+| Table 1, the calibrated cascade on the test images | `forward_only_heldout4_vitb_{exit,cbar_exit,rule,cbar_rule,rule_abl,cbar_rule_abl,rule_random,cbar_rule_random}`, `timing_heldout4_vitb_{tables,others}` | S5 E38 E39 E52–E55 E64 E65 C6 C7 → R39 R45 R46 R64 R65 |
+| Table 2, how many images the calibration needs | `rule_sample_size_design_vitb{,_cbar}`, `forward_only_heldout4_vitb_{rule_small,cbar_rule_small,cbar_rule_p192}`, `forward_only_heldout4_vitb_fewshot{,_k10,_k1}_<cell>` | A9 A10 E56 E57 E69 E70 → R45 R46 R56 R57 |
+| Table 3, across models and shifts | `forward_only_heldout4_vitb_{exit,rule,cbar_rule}`, `forward_only_heldout4_vits_{two_site,rule}`, `eta_heldout4_{vitb,vits}{,_stack}`, `forward_only_heldout4_<model>_{ca_inc,cbar_ca}`, `eta_heldout4_<model>_{ca_inc,cbar_ca}{,_stack}`, `forward_only_heldout_<model>_ca_sketch`, `eta_heldout_<model>_ca_sketch{,_stack}`, the calibrations below | E38 E52 E53 E67 E68 E72–E76 E83–E88 → R39 R45 R46 R54 R55 R59–R63 R73–R78 |
+| Figure 1, where to align and the entropy | `forward_only_design_vitb_{two_site,sweep}`, `eta_design_vitb{,_sweep}`, `site_choice_design_vitb{,_cbar}` | S5 E10 E19 E24 E25 E34 E35 → R3 R22 R24 R25 A6 A7 |
+| Figure 2, the method (its calibration panel) | `site_choice_design_vitb` | A6 |
+| Table S1, the images of every split | `split_check` (also writes `data/splits/*.csv`) | A17 |
+| Figure S1 and Algorithm S1, one batch through the cascade | the cached dev images and `forward_only_design_vitb_exit` | E36 → R39 → P5 |
+| Figure S2, the depth sweep by corruption family; C.1 | `forward_only_design_vitb_{two_site,sweep}`, `forward_only_heldout4_vitb_exit` | E19 E24 E38 → R22 R24 R39 |
+| Figure S3, the drift by depth; C.2 | `drift_by_depth_design_vitb`, `site_selection_design_vitb` | F9 → R26 R27 |
+| Figure S4 and Table S2, entropy against accuracy across models and shifts; the natural shifts in full | `site_choice_design_<pair>{,_t6}`, `calib_<model>_<dataset>`, `forward_only_design_<model>_ca_<dataset>`, `forward_only_heldout_<model>_ca_{r,sketch}`, `eta_heldout_<model>_ca_{r,sketch}{,_stack}{,_clean4}` | S5 S6 S8 S9 E58 E66 E67 E68 E76 E92 → A11–A14 R47 R53 R54 R55 R63 R82 |
+| C.4, one block per benchmark | `site_selection_design_vitb`, `site_choice_design_vitb`, `forward_only_design_vitb_sweep` | R27 A6 |
+| D.1 and Figure S5, what the calibration picks and why | `site_choice_design_vitb{,_cbar,_cbar_t7}`, `forward_only_design_vitb_{select,cbar_select}` | E34 E35 → A6 A7 A8 |
+| Figure S6 and D.3, the calibration from fewer images | `rule_sample_size_design_vitb{,_cbar}` and the Table 2 runs | A9 A10 |
+| Table S3, the cascade per corruption | `forward_only_heldout4_vitb_{exit,cbar_exit,rule,cbar_rule}` | E38 E39 E52 E53 → R39 R45 R46 |
+| Table S4 and E.2, over image sets and on streams | `forward_only_{heldout,heldout2,heldout3}_vitb_rule`, `forward_only_heldout3_vitb_cbar_rule`, `forward_only_design_vitb{,_cbar}_rule`, their references `forward_only_{heldout,heldout2}_vitb_two_site`, `forward_only_heldout3_vitb{,_cbar}`, `forward_only_design_vitb{_two_site,_cbar}`, and `streams_heldout4_vitb_{rule,eta}` | E19 E20 E28 E29 E30 E31 E60–E63 E81 E82 T6 T8 → R22 R33 R34 R35 R37 R49 R50 R51 R68 R71 R72 |
+| Table S5, ablations and controls | `forward_only_heldout4_vitb_{rule_abl,cbar_rule_abl,rule_random,cbar_rule_random,rule_views,cbar_rule_views,rule_ctl,cbar_rule_ctl,exitctl,cbar_exitctl}` | E48 E49 E54 E55 E64 E65 E77–E80 → R43 R45 R46 R66 R67 R69 R70 |
+| E.4, the main path inside ETA and SAR | `eta_heldout4_{vitb,vits}{,_stack}`, `eta_{heldout,heldout2}_vitb_two_site`, `eta_heldout3_vitb`, `sar_heldout4_vitb`, and the stack-inside-ETA files of Table 3 | E21 E32 E33 E85–E89 → R23 R36 R38 R75–R79 |
+| Table S6, intervals of the test gains | `review_checks` (from the saved per-image predictions) | A15 |
+| Table S7 and Figure S7, other TTA methods, compute and time | `forward_only_heldout4_vitb_{exit,rule,rule_random}`, `eta_heldout4_vitb`, `sar_heldout4_vitb`, `pea_heldout4_vitb_src20k`, `foa_heldout4_vitb`, `timing_heldout4_vitb_{tables,others}`, `paper/compute_cost.py` | E38 E52 E64 E85 E89 E90 E91 C6 C7 → R39 R45 R64 R65 R75 R79 R80 R81 |
+| Section G, other maps | `block_alignment_design_vitb`, `forward_only_design_vitb_hier` | S7 E26 F8 → R20 R29 |
+| Section H, the source-image sensitivity and PEA on the dev cells | `forward_only_design_vitb{,_src50,_src300,_ablations}`, `pea_design_vitb{,_src20k}` | S1 S3 S4 E1 E5 E6 E7 E17 E18 → R1 R7 R8 |
 
-One input is not written by any step: `results/scores/patch_filters_design_vitb.json`, the unadapted model's accuracy on the
-dev cells (Section H), carried over from the research codebase (docs/file_names.md).
-
-| table / figure | `paper_numbers.json` keys | scores (`results/scores/`) | steps |
-|---|---|---|---|
-| Table 1, the calibrated cascade on `heldout4` (with its ablations and the random control); Table 2, the calibration from few images (from the saved dev predictions, and the small-sample held-out runs) | `rule/held4/*`, `rule/random`, `rule/timing`, `rule/fewshot/*`, `exit/held4/*` | `forward_only_heldout4_vitb_{rule,cbar_rule,rule_abl,cbar_rule_abl,rule_small,cbar_rule_small,rule_random,cbar_rule_random,exit,cbar_exit}`, `forward_only_heldout4_vitb_fewshot{,_k10,_k1}_<cell>`, `forward_only_heldout4_vitb_cbar_rule_p192`, `timing_design_vitb_ablations` | S5 E38 E39 E52–E57 E64 E65 E69 C6 E70 → R39 R45 R46 R56 R64 R57 → P1 P2 P4 |
-| Table 3, across models and shifts (the 3 x 3 grid; ETA with the main path and with the cascade inside) | `two_site/held3_*`, `rule/*`, `ca/*`, `ca/etastack/*` (computed in `paper/make_numbers.py across()`) | `forward_only_heldout3_{vitb,vits}_rule`, `eta_heldout3_{vitb,vits}{,_stack}`, `forward_only_heldout4_vitb_cbar_rule`, `*_<model>_ca_<dataset>{,_stack}`, `*_<model>_cbar_ca{,_stack}` | as Table S1 and the rule files |
-| Figure 1, the depth sweep and the entropy | `two_site/sweep_vitb`, `exit/site_choice/{inc,cbar}/label_free` | `forward_only_design_vitb_{two_site,sweep}`, `eta_design_vitb_sweep`, `site_choice_design_vitb{,_cbar}` | S5 E19 E24 E25 E34 E35 → R22 R24 R25 A6 A7 → P1 P2 |
-| Figure 2, the method (calibration panel from `site_choice_design_vitb`) | `exit/site_choice/inc/label_free` | `site_choice_design_vitb` | A6 → P2 |
-| Figure S1 and Algorithm S1, one batch through the cascade | images and gate scores recomputed from the cached dev images; inset from the saved logits (`paper/figures/example_numbers.json`) | `forward_only_design_vitb_exit` | E36 → R39 → P5 |
-| Figure S2, the sweep by family; Section C, the main path per corruption | `two_site/sweep_vitb`, `two_site/held3_vitb/per_cell_*` | as Figure 1; `forward_only_heldout3_vitb` | E20 → R22 → P2 |
-| Figure S3, the drift by depth | `two_site/{drift_vitb,sweep_vitb}` | `drift_by_depth_design_vitb` | F9 → R26 → P1 P2 |
-| Figure S4 and Table S1, the entropy across models and shifts; the natural shifts in full | `exit/site_choice/*`, `rule/vits`, `ca/*` | `site_choice_design_{vitb,vitb_cbar,vits_rule,<model>_ca_<dataset>}`, `forward_only_{design,heldout}_<model>_ca_<dataset>`, `eta_heldout_<model>_ca_<dataset>`, `calib_<model>_<dataset>` | E58 E66 E67 E68 E76 → A11 A13 R47 R53 R54 R55 R63 → P1 P2 |
-| Section C, one block per benchmark against per-cell rules and oracles | `two_site/{design_vitb,selection_vitb}`, `exit/site_choice/inc` | `forward_only_design_vitb_two_site`, `site_selection_design_vitb`, `site_choice_design_vitb` | E19 F9 → R22 R26 R27 A6 → P1 P2 |
-| Section D, what the calibration picks; ViT-S/16 on its own images | `rule/picks`, `exit/site_choice/*`, `rule/vits` | `site_choice_design_vitb{,_cbar,_cbar_t7}`, `forward_only_design_vits_rule_sweep`, `site_choice_design_vits_rule{,_t6}`, `forward_only_heldout3_vits_rule` | S6 E58 E59 → A6 A7 A11 A12 R47 R48 → P1 P2 |
-| Figure S5, why these two blocks; the labeled search | `exit/site_choice/*/second_opinions`, `exit/blocks/*` | `site_choice_design_vitb{,_cbar}`, `forward_only_design_vitb_{select,cbar_select}` | E34 E35 → A6 A7 → P1 P2 |
-| Figure S6, how many images the calibration needs | `rule/sample_size/{inc,cbar}` | `rule_sample_size_design_vitb{,_cbar}` | A9 A10 → P1 P2 |
-| Table S2, the cascade per corruption; Table S3, over image sets and the stream (with ETA, SAR and the main path inside ETA on the same streams) | `rule/held4/*`, `rule/slices`, `rule/streams` | `forward_only_heldout4_vitb_{rule,cbar_rule}`, `forward_only_{heldout,heldout2,heldout3}_vitb_rule`, `forward_only_heldout3_vitb_cbar_rule`, `forward_only_design_vitb{,_cbar}_rule`, `streams_heldout4_vitb_{rule,eta}` | E52 E53 E60–E63 T6 T8 E81 E82 → R45 R46 R49 R50 R51 R68 R71 R72 → P1 P2 |
-| Table S4, ablations and controls (with the views control, the pair the labeled dev search ranks first and two pairs fixed by hand) | `rule/held4/*`, `rule/random`, `rule/views`, `exit/controls` | as Table 1; `forward_only_heldout4_vitb_{rule_ctl,cbar_rule_ctl}`, `forward_only_heldout4_vitb_{rule_views,cbar_rule_views}`, `forward_only_heldout4_vitb_{exitctl,cbar_exitctl}` | E48 E49 E77–E80 → R43 R66 R67 R69 R70 → P1 P2 |
-| Section E, the main path inside ETA and SAR | `two_site/{held3_vitb,held3_vits,slices_vitb}`, `extra/{sar_design,sar_held3}` | `forward_only_heldout3_{vitb,vits}`, `eta_heldout3_{vitb,vits}`, `forward_only_{heldout,heldout2}_vitb_two_site`, `eta_{heldout,heldout2}_vitb_two_site`, `sar_design_vitb`, `sar_heldout3_vitb` | S5 S6 E14 E20–E23 E27 E30–E33 → R4 R22 R23 R32 R35–R38 → P1 P2 |
-| Table S5, intervals of the held-out gains, the correlation without blocks 1 to 3, the entropy saved by the pick | `rule/review` | `review_checks` | A15 → P1 P2 |
-| Figure S7, accuracy against compute and time | `rule/timing`, `rule/timing_others`, `paper/compute_cost.py` | `timing_design_vitb_ablations`, `timing_design_vitb_others` | C6 C7 → R64 R65 → P1 P2 |
-| Table S6, other TTA methods | `design_vitb/*`, `rule/slices/design`, `rule/timing`, `rule/timing_others` | `forward_only_design_vitb`, `eta_design_vitb`, `sar_design_vitb`, `foa_design_extended_vitb`, `pea_design_vitb_src20k`, `forward_only_design_vitb_rule`, `timing_design_vitb_ablations`, `timing_design_vitb_others` | S1 E1 E10 E14 E16 E18 C6 C7 E81 → R1 R3 R4 R6 R8 R64 R65 R71 → P1 P2 |
-| Section G, other maps (every block re-centered; the two-level map) | `hier/design_vitb`, `block_alignment` | `forward_only_design_vitb_hier`, `block_alignment_design_vitb` | S7 E26 F8 → R20 R29 → P1 P2 |
-| Section H, the source-image sensitivity; FOA and PEA settings | `design_vitb/ablation`, `design_vitb/{foa_*,pea_*}`, `source` | `forward_only_design_vitb_{src50,src300,ablations}`, `foa_design_vitb`, `pea_design_vitb`, `patch_filters_design_vitb` (the unadapted model's accuracy) | S3 S4 E5–E7 E15 E17 → R1 R5 R7 → P1 P2 |
+Every row ends with steps P1 (`make_paper_numbers.py`) and P2 (`make_numbers.py`, `make_figures.py`).

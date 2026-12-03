@@ -7,7 +7,7 @@ import pytest
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from scripts.episodic.run_forward_only import ARMS, rule_arm  # noqa: E402
 from scripts.streams.run_streams import ARMS as SARMS, rule_arm as stream_rule_arm  # noqa: E402
-from scripts.cost.time_batches import ARMS as TARMS, rule_arm as timing_rule_arm  # noqa: E402
+from scripts.cost.time_batches import TABLE_ARMS, arm_config  # noqa: E402
 
 
 def test_rule_arm_names_the_blocks_one_based_and_matches_the_method():
@@ -31,6 +31,9 @@ def test_random_control_and_the_stream_and_timing_arms():
     v = rule_arm('rule_t6_views_gated')                                 # the views control: no extra block, two views of the main path
     assert v['exit_sites'] == () and v['exit_views'] == 2 and v['place'] == (5,) and 'gate' in v
     assert stream_rule_arm('rule_t6_b5b9_gated') == SARMS['exit_b5b9_gated']
-    assert timing_rule_arm('rule_t6_b5b9_k16_fp32_stats32') == TARMS['exit_b5b9_k16_fp32_stats32']
-    with pytest.raises(KeyError):
-        timing_rule_arm('rule_t6_b4b11_gated')
+    # the timing run times the accuracy runs' own arms: the same configuration, the maps refreshed on every batch in float64
+    assert arm_config('rule_t6_b4b11_gated') == rule_arm('rule_t6_b4b11_gated') and arm_config('pair_gated') == ARMS['pair_gated']
+    assert arm_config('eta+neo') is None and arm_config('sar+neo') is None
+    for a in TABLE_ARMS:
+        c = arm_config(a)
+        assert c is None or not ({'refresh_every', 'fp32_eig', 'stats32'} & set(c))

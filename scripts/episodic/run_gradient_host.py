@@ -51,6 +51,16 @@ def stack_arm(name, theta):
     return dict(tok=True, mean=(), cov=(), head='none', place=(int(t) - 1,), exit_sites=tuple(sorted((int(e) - 1, int(l) - 1))), exit_theta=float(theta))
 
 
+def host_batch(host, al, arm, x):
+    """One batch of a host arm as the accuracy runs compute it, and the step scripts/cost/time_batches.py times: the pixel map in
+    front if the arm has it, then the host's forward, entropy backward and update (the stages inside the host run as its hooks).
+    NEO is applied afterwards to the recorded head input (score_gradient_host.py)."""
+    if al is not None and arm['tok']:
+        with torch.no_grad():
+            x = al.tokenizer(x)
+    return host(x)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--smoke', action='store_true')
@@ -67,6 +77,8 @@ def main():
     ap.add_argument('--out-dir', default='runs')
     ap.add_argument('--tag', default='', help='manifest/logits suffix, e.g. _sweep')
     ap.add_argument('--exit-theta', type=float, default=1.5, help='entropy threshold of the stack arms tok+<host>+rule_t<T>_b<E>b<L>')
+    ap.add_argument('--clean-split', default=None, choices=['design', 'heldout', 'heldout2', 'heldout3', 'heldout4'],
+                    help="the ImageNet images of the 'clean' cell (default: those of --split; the natural datasets' held-out runs use heldout4, the primary test images)")
     args = ap.parse_args()
     for a in args.arms or []:
         if a not in ARMS:
@@ -83,6 +95,7 @@ def main():
     src = load_source(args.stats, dev)
     index = data.ImageNetIndex(args.imagenet_val)
     idx = data.split_indices(args.split)[:n_eval]
+    clean_idx = data.split_indices(args.clean_split or args.split)[:n_eval]
     natural = None
     if args.dataset != 'inc':
         natural = data.NaturalIndex(args.imagenet_c, index, args.dataset)
@@ -91,13 +104,14 @@ def main():
     out_dir, store = Path(args.out_dir), Path(args.out_dir) / 'logits'
     store.mkdir(parents=True, exist_ok=True)
     rec = {'model': args.model, 'dataset': args.dataset, 'batch': BATCH, 'n_eval': n_eval, 'split': args.split, 'stats': args.stats, 'clean_resize': resize,
-           'arms': {a: ARMS[a] for a in args.arms}, 'exit_theta': args.exit_theta, 'runs': {}}
+           'arms': {a: ARMS[a] for a in args.arms}, 'exit_theta': args.exit_theta, 'clean_split': args.clean_split or args.split, 'runs': {}}
     name = f'{args.method}_{args.split}_{args.model}{args.tag}{"_smoke" if args.smoke else ""}'
     for cell in cells:
         if data.is_natural_cell(cell):
             imgs, labels = data.load_natural(natural, cell, args.cache_dir, resize), natural.labels_of(cell)
         else:
-            imgs, labels = data.load_images(index, cell, idx, args.imagenet_c, args.cache_dir, clean_resize=resize), None
+            cidx = clean_idx if cell == 'clean' else idx
+            imgs, labels = data.load_images(index, cell, cidx, args.imagenet_c, args.cache_dir, clean_resize=resize), None
         for arm in args.arms:
             model = models.build(args.model).to(dev)                     # fresh weights per cell and arm (episodic)
             mask = models.restrict_classes(model, natural.class_labels) if labels is not None and len(natural.class_labels) < 1000 else None
@@ -110,12 +124,8 @@ def main():
             logits = np.zeros((n_eval, 1000), np.float16); h = np.zeros((n_eval, model.embed_dim), np.float16)
             mix, routed = (np.full((n_eval, 1000), np.nan, np.float16), np.zeros(n_eval, bool)) if stack is not None else (None, None)
             for s in range(0, n_eval, BATCH):
-                x = models.to_input(imgs[s:s + BATCH], dev)
-                if al is not None and ARMS[arm]['tok']:
-                    with torch.no_grad():
-                        x = al.tokenizer(x)
                 tap.h = None
-                out = host(x)
+                out = host_batch(host, al, ARMS[arm], models.to_input(imgs[s:s + BATCH], dev))
                 logits[s:s + BATCH] = out.half().cpu().numpy()
                 if stack is not None:
                     h[s:s + BATCH] = stack.h.half().cpu().numpy(); mix[s:s + BATCH] = stack.mix.half().cpu().numpy(); routed[s:s + BATCH] = stack.routed
@@ -127,7 +137,7 @@ def main():
             if al is not None:
                 al.remove()
             path = store / f'{name}_{arm}_{cell}.npz'
-            np.savez(path, index=idx, logits=logits, h=h, **({'labels': labels, 'class_labels': np.asarray(natural.class_labels)} if labels is not None else {}),
+            np.savez(path, index=clean_idx if cell == 'clean' else idx, logits=logits, h=h, **({'labels': labels, 'class_labels': np.asarray(natural.class_labels)} if labels is not None else {}),
                      **({'mix': mix, 'routed': routed} if stack is not None else {}))
             rec['runs'].setdefault(arm, {})[cell] = {'path': str(path.resolve()), 'eta_updated_samples': host.n_updated_samples(),
                                                      'sar_resets': getattr(host, 'resets', 0),

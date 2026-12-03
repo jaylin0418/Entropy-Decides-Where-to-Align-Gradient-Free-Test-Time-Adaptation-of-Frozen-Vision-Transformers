@@ -11,6 +11,7 @@ from decimal import ROUND_HALF_UP, Decimal
 from pathlib import Path
 
 import numpy as np
+from scipy.stats import spearmanr
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -60,34 +61,29 @@ def build():
     """Fills N with every printed number (key -> text)."""
     N.clear()
     # ---------------- Table: TokAlign on five hosts (design cells)
-    d, ds = 'design_vitb', 'design_vits'
-    hosts = {  # key: (alone, with TokAlign, clean alone, clean with)
-        'neo': (f'{d}/episodic/neo', f'{d}/episodic/tok', f'{d}/clean/neo', f'{d}/clean/tok'),
-        'eta': (f'{d}/episodic/eta+neo', f'{d}/episodic/tok+eta+neo', f'{d}/clean/eta+neo', f'{d}/clean/tok+eta+neo'),
-        'sar': (f'{d}/episodic/sar+neo', f'{d}/episodic/tok+sar+neo', f'{d}/clean/sar+neo', f'{d}/clean/tok+sar+neo'),
-        'foa': (f'{d}/foa_6k/foa', f'{d}/foa_6k/tok+foa', f'{d}/foa_clean_6k/foa', f'{d}/foa_clean_6k/tok+foa'),
-        'pea': (f'{d}/pea_20k/pea', f'{d}/pea_20k/tok+pea', f'{d}/pea_clean_20k/pea', f'{d}/pea_clean_20k/tok+pea'),
-        'peaviews': (f'{d}/pea_20k/pea_aug', f'{d}/pea_20k/tok+pea_aug', f'{d}/pea_clean_20k/pea_aug', f'{d}/pea_clean_20k/tok+pea_aug'),
-        'sneo': (f'{ds}/episodic/neo', f'{ds}/episodic/tok', f'{ds}/clean/neo', f'{ds}/clean/tok'),
-        'seta': (f'{ds}/episodic/eta+neo', f'{ds}/episodic/tok+eta+neo', f'{ds}/clean/eta+neo', f'{ds}/clean/tok+eta+neo'),
-    }
+    H4 = {'neo': 'two_site/held4_vitb', 'eta': 'two_site/held4_vitb', 'sar': 'extra/sar_held4', 'foa': 'extra/foa_held4', 'pea': 'extra/pea_held4', 'peaviews': 'extra/pea_held4'}
+    hosts = {  # key: (alone, with TokAlign, clean alone, clean with), on the 30 cells and the clean cell of the fourth held-out set
+        h: (f'{H4[h]}/episodic/{a}', f'{H4[h]}/episodic/{t}', f'{H4[h]}/clean/{a}', f'{H4[h]}/clean/{t}')
+        for h, a, t in (('neo', 'neo', 'tok'), ('eta', 'eta+neo', 'tok+eta+neo'), ('sar', 'sar+neo', 'tok+sar+neo'), ('foa', 'foa', 'tok+foa'),
+                        ('pea', 'pea', 'tok+pea'), ('peaviews', 'pea_aug', 'tok+pea_aug'))}
     gain = {h: v(p[1]) - v(p[0]) for h, p in hosts.items()}
     cdelta = {h: v(p[3]) - v(p[2]) for h, p in hosts.items()}
     for h, p in hosts.items():
         put(f'u.{h}.alone', v(p[0])); put(f'u.{h}.tok', v(p[1])); put(f'u.{h}.gain', gain[h], '+.2f'); put(f'u.{h}.clean', cdelta[h], '+.2f')
     put('u.peaviews.gain.abs', gain['peaviews'])
-    put('u.sneo.gain.abs', gain['sneo']); put('u.seta.gain.abs', gain['seta'])
+    put('u.main', v('exit/held4/inc/episodic/pair_gated'))   # the gated main path of Table 1, which on ImageNet-C equals the ungated one
+    assert abs(v('exit/held4/inc/episodic/pair_gated') - v('two_site/held4_vitb/episodic/tok+place_b6')) < 1e-9, 'B.2: on ImageNet-C the gate opens on every batch'
+    casc = v('rule/held4/inc/episodic/rule_t6_b4b11_gated')
+    assert casc > max([v(p[0]) for p in hosts.values()] + [v('two_site/held4_vitb/episodic/tok+place_b6')]), 'tab:others bold and Results: the cascade is the best alone, above ETA, SAR, PEA and FOA'
+    assert max(hosts, key=lambda h: v(hosts[h][1])) == 'eta', 'tab:others bolds ETA with NEO and TokAlign in the + TokAlign column'
     noviews = ('neo', 'eta', 'sar', 'foa', 'pea')
     put('u.range.lo', min(gain[h] for h in noviews), '+.2f'); put('u.range.hi', max(gain[h] for h in noviews), '+.2f')
     put('u.cleanmax', max(abs(c) for c in cdelta.values()))
 
-    # ---------------- cost: wall-clock of NEO and ETA (design timing cells) and the MACs of one ViT-B/16 forward pass
+    # ---------------- cost: the MACs of one ViT-B/16 forward pass
     put('cost.gmacs', VITB_GMACS)
     from compute_cost import MAP
     put('cost.mainpath.pct', 100 * 2 * MAP, '.1f')                       # the main path's two maps, in percent of a forward pass
-    wc = v('design_vitb/wallclock')
-    for k, a in (('neo', 'neo'), ('k1', 'stack_k1'), ('k16', 'stack_k16_fp32'), ('k16s32', 'stack_k16_fp32_stats32'), ('eta', 'eta')):
-        put(f'cost.{k}.ms', wc[a]['ms_per_batch'], '.0f'); put(f'cost.{k}.x', wc[a]['x_neo']); put(f'cost.{k}.acc', wc[a]['acc_6cells'])
 
     # ---------------- ablations
     ab = v('design_vitb/ablation')
@@ -113,6 +109,7 @@ def build():
     early_exit()
     rule()
     models_datasets()
+    splits()
     across()
     # one-decimal, unsigned copies of three held-out gains that the main text quotes next to one-decimal gains
     for key in ('sar.ts.h.neo.gain.px', 'cb.h.gain.twosite', 'cb.h.twosite.over.best'):
@@ -206,24 +203,24 @@ def two_site():
     put('ts.sel.drift2.pixel.n', sel['site_counts']['select_pixel_or_b6_by_drift'].get('pixel', 0), 'd')
     put('ts.sel.drift2.b6.n', sel['site_counts']['select_pixel_or_b6_by_drift'].get('b6', 0), 'd')
     put('ts.sel.driftany.sites.n', len(sel['site_counts']['select_site_of_largest_drift']), 'd')
-    # ---- heldout3, both backbones
+    assert sel['k_batches'] == 5, 'C.2: the drift rules read the first 5 batches of a cell'
+    # ---- the primary test images (heldout4), both backbones
     HA = {**DA, 'eta': 'eta', 'etaneo': 'eta+neo', 'etaneotok': 'tok+eta+neo', 'etaneob6': 'eta+place_b6+neo', 'etaneotwosite': 'tok+eta+place_b6+neo'}
     CO = {'neo': 'neo', 'stack': 'stack_gated', 'stack2': 'twosite_gated', 'etaneo': 'eta+neo', 'etaneotok': 'tok+eta_gated+neo', 'etaneotwosite': 'twosite+eta_gated+neo'}
-    for b, blk in (('hb', 'held3_vitb'), ('hs', 'held3_vits')):
+    for b, blk in (('hb', 'held4_vitb'), ('hs', 'held4_vits')):
         H = T[blk]; ep, cl = H['episodic'], H['clean']
         for k, a in HA.items():
-            put(f'ts.{b}.ep.{k}', ep[a]); put(f'ts.{b}.cl.{k}', cl[a])
-        for k in ('tok', 'b6', 'twosite', 'stack', 'stack2'):
+            if a in ep:
+                put(f'ts.{b}.ep.{k}', ep[a]); put(f'ts.{b}.cl.{k}', cl[a])
+        for k in ('tok', 'b6', 'twosite'):
             put(f'ts.{b}.gain.{k}', ep[HA[k]] - ep['neo'], '+.2f')
-        put(f'ts.{b}.gain.stack2.over.stack', ep['tok+place_b6+headcov'] - ep['tok+headcov'], '.1f')
         put(f'ts.{b}.gain.twosite.over.tok', ep['tok+place_b6'] - ep['tok'], '.1f')
         put(f'ts.{b}.twosite.x.tok', (ep['tok+place_b6'] - ep['neo']) / (ep['tok'] - ep['neo']), '.1f')
         put(f'ts.{b}.gain.etab6', ep['eta+place_b6+neo'] - ep['eta+neo'], '.1f')
         put(f'ts.{b}.gain.etatok', ep['tok+eta+neo'] - ep['eta+neo'], '.1f')
         put(f'ts.{b}.gain.etatwosite', ep['tok+eta+place_b6+neo'] - ep['tok+eta+neo'], '.1f')
-        put(f'ts.{b}.gain.etatwosite.over.etaneo', ep['tok+eta+place_b6+neo'] - ep['eta+neo'], '+.1f')
-        put(f'ts.{b}.stack2.vs.etaneo', ep['tok+place_b6+headcov'] - ep['eta+neo'], '+.1f')
-        put(f'ts.{b}.clean.stack2', cl['tok+place_b6+headcov'] - cl['neo'], '+.2f'); put(f'ts.{b}.clean.twosite', cl['tok+place_b6'] - cl['neo'], '+.2f')
+        put(f'ts.{b}.gain.etatwosite.over.etaneo', ep['tok+eta+place_b6+neo'] - ep['eta+neo'], '+.2f')
+        put(f'ts.{b}.clean.twosite', cl['tok+place_b6'] - cl['neo'], '+.2f')
         put(f'ts.{b}.clean.b6', cl['place_b6'] - cl['neo'], '+.2f')
         pc = H['per_cell_episodic']; hc = [c for c in pc['neo'] if c != 'clean']
         put(f'ts.{b}.oracle2', float(np.mean([max(pc['tok'][c], pc['place_b6'][c]) for c in hc])))
@@ -251,22 +248,25 @@ def two_site():
     for sl, Hs in SL.items():
         for k, a in HA.items():
             put(f'ts.sl.{sl}.ep.{k}', Hs['episodic'][a]); put(f'ts.sl.{sl}.cl.{k}', Hs['clean'][a])
-    three = [T['held3_vitb'], SL['h1'], SL['h2']]
+    three = [SL['h1'], SL['h2'], T['held3_vitb'], T['held4_vitb']]                       # all four held-out sets (the stability check of E.4)
     GAINS = {'twosite': ('tok+place_b6', 'neo'), 'tok': ('tok', 'neo'), 'b6': ('place_b6', 'neo'), 'stack2': ('tok+place_b6+headcov', 'neo'),
              'stack2.over.stack': ('tok+place_b6+headcov', 'tok+headcov'), 'twosite.over.tok': ('tok+place_b6', 'tok'),
              'etatwosite': ('tok+eta+place_b6+neo', 'tok+eta+neo'), 'etatok': ('tok+eta+neo', 'eta+neo'), 'etab6': ('eta+place_b6+neo', 'eta+neo'),
              'etatwosite.over.etaneo': ('tok+eta+place_b6+neo', 'eta+neo')}
     for g, (a, b) in GAINS.items():
+        if not all(a in Hs['episodic'] and b in Hs['episodic'] for Hs in three):
+            continue
         vals = [Hs['episodic'][a] - Hs['episodic'][b] for Hs in three]
-        put(f'ts.sl.gain.{g}.mean', np.mean(vals), '+.1f'); put(f'ts.sl.gain.{g}.lo', min(vals), '+.1f'); put(f'ts.sl.gain.{g}.hi', max(vals), '+.1f')
+        put(f'ts.sl.gain.{g}.mean', np.mean(vals), '+.2f'); put(f'ts.sl.gain.{g}.lo', min(vals), '+.2f'); put(f'ts.sl.gain.{g}.hi', max(vals), '+.2f')
         put(f'ts.sl.gain.{g}.min', min(vals), '.1f')
-    for k, a in (('twosite', 'tok+place_b6'), ('stack2', 'tok+place_b6+headcov'), ('etatwosite', 'tok+eta+place_b6+neo')):
+    for k, a in (('twosite', 'tok+place_b6'), ('etatwosite', 'tok+eta+place_b6+neo')):
         base = 'eta+neo' if k.startswith('eta') else 'neo'
         vals = [Hs['clean'][a] - Hs['clean'][base] for Hs in three]
         put(f'ts.sl.clean.{k}.lo', min(vals), '+.2f'); put(f'ts.sl.clean.{k}.hi', max(vals), '+.2f')
     put('ts.sl.n', len(three), 'd')
     put('ts.sl.ep.twosite.lo', min(Hs['episodic']['tok+place_b6'] for Hs in three)); put('ts.sl.ep.twosite.hi', max(Hs['episodic']['tok+place_b6'] for Hs in three))
-    # ---- per corruption on heldout3 (ViT-B/16, mean of severities 3 and 5)
+    # ---- per corruption on the primary test images (ViT-B/16, mean of severities 3 and 5)
+    H = T['held4_vitb']
     FC = {'neo': ('per_cell_episodic', 'neo'), 'tok': ('per_cell_episodic', 'tok'), 'b6': ('per_cell_episodic', 'place_b6'),
           'twosite': ('per_cell_episodic', 'tok+place_b6'), 'etaneo': ('per_cell_eta', 'eta+neo'), 'etaneotwosite': ('per_cell_eta', 'tok+eta+place_b6+neo')}
     f3 = lambda blk, a, co: np.mean([H[blk][a][f'{co}-{s}'] for s in (3, 5)])
@@ -387,13 +387,9 @@ def robust():
 
 
 def extra():
-    """The wall-clock run with the main path with the head map: ms per batch, ratio to NEO and six-cell top-1 of every timed arm."""
-    wc = v('extra/timing')
-    for k, a in (('neo', 'neo'), ('stack', 'stack_k16_fp32_stats32'), ('twosite16', 'twosite_k16_fp32_stats32'), ('twosite1', 'twosite_k1'),
-                 ('eta', 'eta'), ('etatwosite', 'eta+twosite')):
-        put(f'cost.ex.{k}.ms', wc[a]['ms_per_batch'], '.0f'); put(f'cost.ex.{k}.x', wc[a]['x_neo']); put(f'cost.ex.{k}.acc', wc[a]['acc_6cells'])
-    # the two sites inside SAR (design cells, then heldout3): without and with NEO at the head, as the SAR rows of the host table
-    H = v('extra/sar_held3')
+    """The main path with the head map inside SAR."""
+    # the two sites inside SAR (design cells, then the fourth held-out set): without and with NEO at the head, as the SAR rows of the host table
+    H = v('extra/sar_held4')
     for d, pc, pre in ((v('design_vitb'), v('extra/sar_design/per_cell'), 'sar.ts.'), (H, H['per_cell'], 'sar.ts.h.')):
         for k, suf in ((pre, ''), (pre + 'neo.', '+neo')):
             al, px, b6, two = f'sar{suf}', f'tok+sar{suf}', f'sar+place_b6{suf}', f'tok+sar+place_b6{suf}'
@@ -404,6 +400,7 @@ def extra():
             for grp, cos in GROUPS.items():
                 put(k + f'fam.{grp}', np.mean([pc[two][f'{co}-{s}'] - pc[px][f'{co}-{s}'] for co in cos for s in (3, 5)]), '+.1f')
 
+    assert float(N['sar.ts.h.neo.gain.alone']) > 0, 'the main text says the main path also helps SAR'
     # ImageNet-C-bar (ten corruptions never seen when the sites were chosen): design and heldout3, four forward-only arms
     CB = v('extra/cbar')
     corrs = sorted({c.rsplit('-', 1)[0] for c in CB['design']['cells'] if c != 'clean'}, key=CBAR_NAMES.__getitem__)
@@ -488,11 +485,6 @@ def early_exit():
     f3c = lambda a, co: np.mean([hc[a][f'{co}-{sv}'] for sv in (3, 5)])
     lose = [co for co in cbc if f3c(A['b5b9g'], co) < f3c(A['pair'], co)]
     put('ex.h.cb.loses.corr.n', len(lose), 'd'); put('ex.h.cb.corr.n', len(cbc), 'd')
-    # cost (design timing cells)
-    for k, a in (('neo', 'neo'), ('pair', 'pair_k16_fp32_stats32'), ('branch', 'branch_k16_fp32_stats32'), ('b9', 'exit_b9_k16_fp32_stats32'), ('b5b9', 'exit_b5b9_k16_fp32_stats32')):
-        t = E['timing'][a]; put(f'ex.cost.{k}.ms', t['ms_per_batch'], '.0f'); put(f'ex.cost.{k}.x', t['x_neo']); put(f'ex.cost.{k}.acc', t['acc_6cells'])
-    put('ex.cost.b5b9.over.pair', E['timing']['exit_b5b9_k16_fp32_stats32']['ms_per_batch'] / E['timing']['pair_k16_fp32_stats32']['ms_per_batch'])
-    put('ex.cost.b9.over.pair', E['timing']['exit_b9_k16_fp32_stats32']['ms_per_batch'] / E['timing']['pair_k16_fp32_stats32']['ms_per_batch'])
     put('ex.theta', 1.5, '.1f')
     # the cost of a set of extra branches in forward passes of the pair, from the blocks each branch runs at the routed share of
     # ImageNet-C (a branch at block k<6 runs blocks k+1..12, a branch at k>6 blocks 7..12, the pixel-only branch blocks 7..12)
@@ -611,19 +603,23 @@ def rule():
             put(k + '.clean', f['clean'][arm]); put(k + '.cleand', f['clean'][arm] - b['clean']['neo'], '+.2f')
             if arm in f['routed']:
                 put(k + '.routed', 100 * f['routed'][arm], '.0f')
-    # ViT-S/16: the rule's own sweep, picks and held-out run (baselines of heldout3: Table 2's run and the 5+9 transfer)
-    if R['vits']['held3'] is not None:
-        b = v('two_site')['held3_vits']                                 # NEO and the pair of ViT-S/16 on heldout3 (the run of the pair's table)
+    # D.2: on the test images the calibrated pair gains as much as the labeled best pair 3, 9 on ImageNet-C and more on ImageNet-C-bar,
+    # and more than the two ends, the neighbors and the labeled search's 5, 9 (gains over the gated main path, as printed)
+    g = lambda b, k: float(N[f'rl.h.{b}.{k}.gain'])
+    assert g('inc', 'b4b11') >= g('inc', 'b3b9') and g('cbar', 'b4b11') > g('cbar', 'b3b9'), 'D.2: blocks 4, 11 against 3, 9'
+    for b, cb in (('inc', 'inc'), ('cbar', 'cb')):
+        assert g(b, 'b4b11') > max(g(b, 'b1b12'), g(b, 'b5b7'), float(N[f'ex.h.{cb}.gaing.b5b9g'])), ('D.2: blocks 4, 11 against 1, 12, 5, 7 and 5, 9', b)
+    # ViT-S/16: the rule's own sweep, picks and run on the primary test images (heldout4)
+    if R['vits']['held4'] is not None:
+        b = v('two_site')['held4_vits']                                 # NEO and the main path of ViT-S/16 on heldout4
         pair, neo = b['episodic']['tok+place_b6'], b['episodic']['neo']
-        meth = E['vits']['held3']['episodic']['exit_b5b9_gated']        # the ViT-B/16 blocks carried over
-        put('rl.vs.pair', pair); put('rl.vs.neo', neo); put('rl.vs.b5b9.gain', meth - pair, '+.2f')
-        arms = list(R['vits']['held3']['episodic'])
-        for arm, tag in zip(arms, ('both', 'lo', 'hi')):
-            acc = R['vits']['held3']['episodic'][arm]; k = f'rl.vs.{tag}'
-            put(k + '.arm', arm.replace('_', '\\_'), 's'); put(k, acc); put(k + '.gain', acc - pair, '+.2f'); put(k + '.gainneo', acc - neo, '+.2f'); put(k + '.vs59', acc - meth, '+.2f')
-            put(k + '.clean', R['vits']['held3']['clean'][arm]); put(k + '.cleand', R['vits']['held3']['clean'][arm] - b['clean']['neo'], '+.2f')
-            if arm in R['vits']['held3']['routed']:
-                put(k + '.routed', 100 * R['vits']['held3']['routed'][arm], '.0f')
+        put('rl.vs.pair', pair); put('rl.vs.neo', neo)
+        H4 = R['vits']['held4']
+        for arm, tag in (('rule_t6_b4b11_gated', 'both'), ('rule_t6_b4_gated', 'lo'), ('rule_t6_b11_gated', 'hi')):
+            acc = H4['episodic'][arm]; k = f'rl.vs.{tag}'
+            put(k + '.arm', arm.replace('_', '\\_'), 's'); put(k, acc); put(k + '.gain', acc - pair, '+.2f'); put(k + '.gainneo', acc - neo, '+.2f')
+            put(k + '.clean', H4['clean'][arm]); put(k + '.cleand', H4['clean'][arm] - b['clean']['neo'], '+.2f')
+            put(k + '.routed', 100 * H4['routed'][arm], '.0f')
     if R['vits']['pick'] is not None:
         pk = R['vits']['pick']; put('rl.vs.pick.trunk', pk['trunk_pick_by_entropy'][4:], 's'); put('rl.vs.pick.lo', pk['second_opinion_pick_shallower'][4:], 's'); put('rl.vs.pick.hi', pk['second_opinion_pick_deeper'][4:], 's')
         put('rl.vs.pick.best', R['vits']['pick_t6']['trunk_best_by_accuracy'][4:], 's')
@@ -674,14 +670,21 @@ def rule():
                 put(f'rl.st.cont.{key}', te[a]['cont']); put(f'rl.st.cr.{key}', te[a]['cleanret_clean'])
                 put(f'rl.st.cont.{key}.vscascade', te[a]['cont'] - t['rule_t6_b4b11_gated']['cont'], '+.2f'); put(f'rl.st.cont.{key}.vsneo', te[a]['cont'] - te['neo']['cont'], '+.2f')
                 put(f'rl.st.cont.cascade.vs.{key}', t['rule_t6_b4b11_gated']['cont'] - te[a]['cont'], '+.2f')
-    # wall-clock per batch relative to NEO: our rows, ETA and SAR from one run, PEA and FOA from a second run with its own NEO reference
-    for a, key in (('neo', 'neo'), ('tok_k16_fp32_stats32', 'tok'), ('pair_k16_fp32_stats32', 'pair'), ('exit_b5b9_k16_fp32_stats32', 'b5b9'), ('rule_t6_b4b11_k16_fp32_stats32', 'b4b11'),
-                   ('rule_t6_b4_k16_fp32_stats32', 'b4'), ('rule_t6_b11_k16_fp32_stats32', 'b11'), ('rule_t6_b4b11_random_k16_fp32_stats32', 'random'), ('eta', 'eta'), ('sar', 'sar')):
+    # wall-clock per batch relative to NEO, every arm in the setting of its accuracy runs: our rows, ETA and SAR with NEO from one run
+    # (time_batches.py), PEA and FOA from a second run with its own NEO reference (time_others.py). 'pair' is the gated main path of
+    # Table 1 and of the comparison with other methods (tab:others)
+    for a, key in (('neo', 'neo'), ('tok', 'tok'), ('pair_gated', 'pair'), ('rule_t6_b4b11_gated', 'b4b11'),
+                   ('rule_t6_b4_gated', 'b4'), ('rule_t6_b11_gated', 'b11'), ('rule_t6_b4b11_random_gated', 'random'), ('eta+neo', 'eta'), ('sar+neo', 'sar')):
         t = (R['timing'] or {}).get(a)
         if t is None:
             put(f'rl.cost.{key}.ms', '--', 's'); put(f'rl.cost.{key}.x', '--', 's')
         else:
             put(f'rl.cost.{key}.ms', t['ms_per_batch'], '.0f'); put(f'rl.cost.{key}.x', t['x_neo'])
+    # the orderings the text states (E.6, the scope paragraph and the limitations): per batch the cascade takes longer than ETA with NEO and
+    # PEA without views, shorter than SAR with NEO, PEA with views and FOA (PEA and FOA from the second run, against its own NEO)
+    T, TO = R['timing'], R['timing_others']
+    assert T['eta+neo']['x_neo'] < T['rule_t6_b4b11_gated']['x_neo'] < T['sar+neo']['x_neo']
+    assert TO['pea']['x_neo'] < T['rule_t6_b4b11_gated']['x_neo'] < min(TO['pea_aug']['x_neo'], TO['foa']['x_neo'])
     if R.get('timing_others'):
         put('rl.cost.others.neo.ms', R['timing_others']['neo']['ms_per_batch'], '.0f')   # the NEO reference of the PEA / FOA timing run
     for a, key in (('pea', 'pea'), ('pea_aug', 'peaviews'), ('foa', 'foa')):
@@ -690,13 +693,6 @@ def rule():
             put(f'rl.cost.{key}.ms', '--', 's'); put(f'rl.cost.{key}.x', '--', 's')
         else:
             put(f'rl.cost.{key}.ms', t['ms_per_batch'], '.0f'); put(f'rl.cost.{key}.x', t['x_neo'])
-    # the timed setting (map refreshed every 16 batches, float32) against the reported one (every batch, float64) on the six timing cells
-    TCELLS = ('gaussian_noise-5', 'defocus_blur-3', 'snow-5', 'contrast-5', 'pixelate-3', 'jpeg_compression-5')   # scripts/cost/time_batches.py CELLS
-    dpc, tpc = R['slices']['design']['per_cell']['rule_t6_b4b11_gated'], v('two_site/design_vitb/per_cell')['tok+place_b6']
-    cfg = {'cascade': float(np.mean([dpc[c] for c in TCELLS])), 'pair': float(np.mean([tpc[c] for c in TCELLS]))}
-    timed = {'cascade': R['timing']['rule_t6_b4b11_k16_fp32_stats32']['acc_6cells'], 'pair': R['timing']['pair_k16_fp32_stats32']['acc_6cells']}
-    for k in ('cascade', 'pair'):
-        put(f'cost.cfg.{k}.acc', cfg[k]); put(f'cost.timed.{k}.acc', timed[k]); put(f'cost.cfg.{k}.d', cfg[k] - timed[k], '.2f')
     # analytic compute per batch in forward passes (paper/compute_cost.py), with the unsure shares of the held-out runs
     from compute_cost import VITB_GMACS as GM, forward_passes
     u = R['held4']['inc']['routed']['rule_t6_b4b11_gated']; ua = R['held4']['inc_abl']['routed']
@@ -711,13 +707,25 @@ def rule():
             continue
         pc, bpc = f['per_cell']['rule_t6_b4b11_gated'], base[bench]['per_cell']; mp = bpc.get('pair_gated', bpc['tok+place_b6'])   # the gated main path, as in Table 1
         g3 = lambda d, co: np.mean([d[f'{co}-{s}'] for s in (3, 5)])
-        wins = 0
+        wins, gr = 0, {}
         for co in corrs:
             put(f'{pre}.{co}.neo', g3(bpc['neo'], co), '.1f'); put(f'{pre}.{co}.pair', g3(mp, co), '.1f'); put(f'{pre}.{co}.stack', g3(pc, co), '.1f')
-            put(f'{pre}.{co}.gain', g3(pc, co) - g3(mp, co), '+.1f'); put(f'{pre}.{co}.routed', 100 * np.mean([f['routed_per_cell']['rule_t6_b4b11_gated'][f'{co}-{s}'] for s in (3, 5)]), '.0f')
+            gr[co] = (g3(pc, co) - g3(mp, co), 100 * np.mean([f['routed_per_cell']['rule_t6_b4b11_gated'][f'{co}-{s}'] for s in (3, 5)]))
+            put(f'{pre}.{co}.gain', gr[co][0], '+.1f'); put(f'{pre}.{co}.routed', gr[co][1], '.0f')
             wins += g3(pc, co) - g3(mp, co) > 0.005                             # a gain that prints above +0.0
+        if bench == 'inc':
+            rest = [c for c in corrs if c != 'glass_blur']
+            assert max(gr, key=lambda c: gr[c][1]) == 'glass_blur' and spearmanr([gr[c][0] for c in rest], [gr[c][1] for c in rest])[0] > 0.6, \
+                ('E.1: the branches tend to add more on the corruptions with more unsure images, glass blur (the most unsure) excepted', gr)
+            assert [c for c in corrs if gr[c][0] <= 0] == ['elastic_transform'], ('Results: a gain on every ImageNet-C corruption but elastic transform', gr)
         put(f'{pre}.wins', wins, 'd'); put(f'{pre}.n', len(corrs), 'd')
     put('rl.h.cbar.gate.diff', base['cbar']['episodic']['pair_gated'] - base['cbar']['episodic']['tok+place_b6'], '+.2f')   # what the gate adds to the block-6 main path on C-bar
+    assert base['cbar']['episodic']['pair_gated'] > base['cbar']['episodic']['tok+place_b6'], 'B.2 step 4: on C-bar the gated main path is above the ungated one'
+    for b in ('inc', 'cbar'):                                       # D.2 and Figure S5b: one extra branch on the unsure images of the dev cells
+        ps = v('exit')['site_choice'][b]['second_opinions']['per_site']
+        top = sorted(ps, key=lambda a: ps[a]['gain_routed_mixture'])[-3:]
+        assert sorted(top) == ['px+b10', 'px+b11', 'px+b9'] and all(45 <= ps[a]['agree_routed'] <= 55 for a in top), \
+            ('D.2: one branch gains most after blocks 9 to 11, which agree with the main path on about half of the unsure images', b, top)
     put('rl.pick.cbar_t7.theta65', R['picks']['cbar_t7']['trunk_entropy_quantile']['0.65'])   # the C-bar quantile with block 7 as the main block
     put('rl.pick.cbar_t7.so.rho', R['picks']['cbar_t7']['second_opinion_spearman_confidence_gain'], '+.2f'); put('rl.pick.cbar_t7.so.rho.disagree', R['picks']['cbar_t7']['second_opinion_spearman_disagreement_gain'], '+.2f')
     put('rl.ss.inc.theta65', R['picks']['inc']['trunk_entropy_quantile']['0.65']); put('rl.ss.cbar.theta65', R['picks']['cbar_t6']['trunk_entropy_quantile']['0.65'])
@@ -740,7 +748,8 @@ def rule():
         for K, d in ss['per_cell_first_k_batches'].items():
             put(f'rl.ss.{bench}.k{K}.gain', d['gain_over_pair'] - shift[bench], '+.2f'); put(f'rl.ss.{bench}.k{K}.n', d['images_per_cell'], 'd')
         first = [n for n, d in ss['pooled_first_n_per_cell'].items() if d['same_as_full']]
-        put(f'rl.ss.{bench}.n.same', first[0] if first else 'none', 's')
+        assert first and all(d['same_as_full'] for m, d in ss['pooled_first_n_per_cell'].items() if int(m) >= int(first[0])), 'D.3: the full-sample picks from n images per cell up'
+        put(f'rl.ss.{bench}.n.same', int(first[0]), ',d')
         # the small-sample calibration run held out (the arms rule_t5_b3b7_gated and rule_t7_b5b9_gated of the held4 small runs, 'small' in rule()):
         # the n per cell whose pooled pick is that configuration, and its gain on the saved predictions
         pooled = ss['pooled_first_n_per_cell']; ns = sorted(pooled, key=int); cfg = lambda d: '{}/{},{}'.format(*(x[4:] for x in (d['trunk'], d['shallower'], d['deeper'])))
@@ -764,6 +773,13 @@ def rule():
             put(f'rl.fs.{bench}.{K}.vsfull', f['stack'] - full[bench][0], '+.2f'); put(f'rl.fs.{bench}.{K}.vsfullbase', f['stack'] - full[bench][1], '+.2f')
             put(f'rl.fs.{bench}.{K}.vsfullbase.base', f['base'] - full[bench][1], '+.2f')     # the per-shift main path against the full-sample main path
             put(f'rl.fs.{bench}.{K}.m5', 'holds' if abs(f['stack'] - full[bench][0]) <= 0.5 and f['stack'] > full[bench][1] else 'fails', 's')
+    # Results and D.3: from 320 images per cell the held-out gain mostly stays, one calibration per cell from 3 batches gains more than the
+    # full-sample cascade on both benchmarks, by less than its per-cell main block adds, and keeps about three fifths of the branch gain on C-bar
+    G = lambda k: float(N[k])
+    for b, own in (('inc', 'rl.h.inc.b4b11.gainfull'), ('cbar', 'rl.h.cbar.own.gainfull')):
+        assert 0 < G(f'rl.h.{b}.small.gainfull') <= G(own) and G(f'rl.fs.{b}.k3.vsfullbase') > G(own), ('Table 2 claims', b)
+        assert 0 < G(f'rl.fs.{b}.k3.vsfull') < G(f'rl.fs.{b}.k3.vsfullbase.base'), ('D.3: the margin comes from the per-cell main block', b)
+    assert 0.5 < G('rl.fs.cbar.k3.gain') / G('rl.h.cbar.own.gainfull') < 0.7, 'D.3: about three fifths of the branch gain kept on C-bar'
     p192 = R.get('pooled192_cbar')
     if p192 is not None:
         put('rl.ss.cbar.p192.held', p192['episodic']['rule_t7_b5b8_gated']); put('rl.ss.cbar.p192.held.gain', p192['episodic']['rule_t7_b5b8_gated'] - full['cbar'][1], '+.2f')
@@ -785,6 +801,10 @@ def rule():
         put('rc.nat.rho4.min', min(rc['pairs'][k]['rho_from_b4'] for k in nat), '+.2f'); put('rc.nat.rho4.max', max(rc['pairs'][k]['rho_from_b4'] for k in nat), '+.2f')
         put('rc.corr.ci.zero.n', sum(rc['pairs'][k]['ci_images'][0] <= 0 for k in corr), 'd'); put('rc.corr.n', len(corr), 'd'); put('rc.nat.n', len(nat), 'd')
         put('rc.corr.cic.zero.n', sum(rc['pairs'][k]['ci_cells'][0] <= 0 for k in corr), 'd')
+        gap = {k: rc['pairs'][k]['gap'] for k in rc['pairs']}; aug = ('vitb_r', 'vitb_sketch', 'vits_r', 'vits_sketch')
+        assert len(corr) == 8 and all(gap[k] > -0.5 for k in corr), ('Intro: the entropy pick within 0.5 points of the best candidate on all 8 corruption pairs', gap)
+        assert sum(gap[k] == 0 for k in aug) == 1 and sum(gap[k] < -0.5 for k in aug) == 3, ('abstract, C.3, F, G: the pick is the most accurate in one of four AugReg pairs, more than half a point below in three', gap)
+        assert gap['deits_sketch'] < -0.5 and -0.5 < gap['deitb_sketch'] < 0 and gap['deitb_r'] == 0, ('C.3: DeiT-S/16 misses on Sketch, DeiT-B/16 within half a point', gap)
         pname = {'vitb': 'ViT-B/16', 'vits': 'ViT-S/16', 'deitb': 'DeiT-B/16', 'deits': 'DeiT-S/16'}; dname = {'inc': 'ImageNet-C', 'cbar': r'ImageNet-$\overline{\text{C}}$'}
         listed = lambda xs: ', '.join(xs[:-1]) + ' and ' + xs[-1] if len(xs) > 1 else xs[0]
         zc = [k for k in corr if rc['pairs'][k]['ci_cells'][0] <= 0]                           # grouped by shift: 'ViT-S/16, DeiT-B/16 and DeiT-S/16 on ...'
@@ -849,6 +869,47 @@ def models_datasets():
                 put(k + '.eta.stack', '--', 's')
             if 'held' in p:
                 put(k + '.h.stack.vseta', p['held']['episodic'][c['arm']] - e['eta+neo'], '+.2f')
+    # where one map gains most over the 16 model-shift pairs (the dev sweeps behind fig:signalgrid): the most accurate of the 13
+    # candidates is LayerAlign after one of blocks 4 to 8 (mid-depth) on most pairs, TokAlign alone or a later block on the rest
+    lfe, lfv = v('exit/site_choice'), v('rule/vits')
+    sig = {'vitb_inc': lfe['inc']['label_free'], 'vitb_cbar': lfe['cbar']['label_free'], 'vits_inc': lfv['pick_t6'],
+           **{k: p['signal'] for k, p in CA.items() if isinstance(p, dict) and 'signal' in p}}
+    best = {k: x['trunk_best_by_accuracy'] for k, x in sig.items()}
+    mid = [k for k, b in best.items() if b.startswith('px+b') and 4 <= int(b[4:]) <= 8]
+    assert len(best) == 16 and sorted(set(best) - set(mid)) == ['deits_sketch', 'vitb_r', 'vitb_sketch', 'vits_r', 'vits_sketch'], best
+    put('sig.pairs.n', len(best), 'd'); put('sig.mid.n', len(mid), 'd')
+    assert best['vitb_r'] == best['vits_r'] == 'px' and best['vitb_sketch'] == best['vits_sketch'] == 'px+b11' and best['deits_sketch'] == 'px+b9'   # the exceptions C.3 names
+
+
+
+def splits():
+    """The images of every benchmark (scripts/analysis/check_splits.py, Table tab:data): distinct originals per split, the versions
+    scored, the overlaps of source, dev and test (all zero), the IDs every run used, the pairing check of the ImageNet-C and
+    ImageNet-C-bar files with their validation originals, and the source statistics recomputed from their IDs."""
+    S = v('splits'); n, ov = S['imagenet']['n'], S['imagenet']['overlap']
+    assert all(ov[k] == 0 for k in ('design&heldout4', 'design&source', 'source&heldout4', 'design&pea_source', 'heldout4&pea_source'))
+    assert not S['runs']['mismatches'] and S['runs']['missing_files'] == 0
+    put('sp.src', n['source'], ',d'); put('sp.dev', n['design'], ',d'); put('sp.test', n['heldout4'], ',d')
+    # the only other images: three earlier held-out sets (the stability table alone) and PEA's own source images, disjoint from the three
+    for x in ('heldout', 'heldout2', 'heldout3', 'pea_source'):
+        assert all(ov.get(f'{a}&{b}', ov.get(f'{b}&{a}')) == 0 for a, b in ((x, 'design'), (x, 'source'), (x, 'heldout4')))
+    assert n['heldout'] == n['heldout2'] == n['heldout3']
+    put('sp.stab.size', n['heldout'], ',d'); put('sp.pea.src', n['pea_source'], ',d')
+    for b, cells in (('inc', 15), ('cbar', 10)):
+        f = S['files']
+        assert f[f'{b}|design']['absent'] == f[f'{b}|heldout4']['absent'] == 0
+        assert f[f'{b}|heldout4']['versions'] == n['heldout4'] * cells * 2 and f[f'{b}|design']['versions'] == n['design'] * cells * 2
+        put(f'sp.{b}.corr', cells, 'd'); put(f'sp.{b}.test.ver', f[f'{b}|heldout4']['versions'], ',d'); put(f'sp.{b}.dev.ver', f[f'{b}|design']['versions'], ',d')
+    for d in ('r', 'sketch'):
+        x = S[d]; assert x['dev&test'] == 0
+        put(f'sp.{d}.total', x['total_images'], ',d'); put(f'sp.{d}.dev', x['dev'], ',d'); put(f'sp.{d}.test', x['test'], ',d'); put(f'sp.{d}.classes', x['classes'], ',d')
+    pr = S['pairing'].values()
+    assert all(x['top1_same_id'] == 1.0 for x in pr)
+    put('sp.pair.sample', min(x['sample'] for x in pr), 'd')
+    put('sp.pair.corr.same', min(x['corr_same_id_mean'] for x in pr), '.2f'); put('sp.pair.corr.other', max(x['corr_other_id_mean'] for x in pr), '.2f')
+    put('sp.runs.files', S['runs']['logits_files'], ',d'); put('sp.runs.manifests', S['runs']['manifests'], 'd')
+    st = S['source_stats']
+    assert max(st['source'].values()) < 1e-6 < 1e-3 < min(st['design'].values())   # the source IDs reproduce the saved statistics, the dev IDs do not
 
 
 def across():
@@ -857,11 +918,13 @@ def across():
     path's alignment inside. Prefix ax.<pair>."""
     R, E, CA, TS = v('rule'), v('exit'), v('ca'), v('two_site')
     ES = CA.get('etastack', {})
-    gains, ets_margin, ets_clean = {}, {}, {}                         # per row: branch gain, ETA+cascade over ETA+main path, its clean cell against ETA
+    gains, ets_margin, ets_clean, vs_eta, ets_vseta = {}, {}, {}, {}, {}   # per row: branch gain, ETA+cascade over ETA+main path, its clean cell against ETA, cascade over ETA, ETA+cascade over ETA
     def row(key, trunk, lo, hi, rho, neo, base, stack, eta=None, etaours=None, clean=None, eta_clean=None):
         put(f'ax.{key}.pick', f'{trunk}/{lo},{hi}', 's'); put(f'ax.{key}.rho', rho, '+.2f')
         put(f'ax.{key}.base', base - neo, '+.2f'); put(f'ax.{key}.stack', stack - neo, '+.2f'); put(f'ax.{key}.stack.vsbase', stack - base, '+.2f'); gains[key] = stack - base
         put(f'ax.{key}.eta', eta - neo if eta is not None else float('nan'), '+.2f') if eta is not None else put(f'ax.{key}.eta', '--', 's')
+        if eta is not None:
+            vs_eta[key] = stack - eta
         put(f'ax.{key}.etaours', etaours - neo, '+.2f') if etaours is not None else put(f'ax.{key}.etaours', '--', 's')
         if clean is not None:
             put(f'ax.{key}.clean', clean, '+.2f')
@@ -871,6 +934,8 @@ def across():
             put(f'ax.{key}.etastack', es['episodic'][arm] - neo, '+.2f'); put(f'ax.{key}.etastack.vsetaours', es['episodic'][arm] - etaours, '+.2f') if etaours is not None else None
             if etaours is not None:
                 ets_margin[key] = es['episodic'][arm] - etaours
+            if eta is not None:
+                ets_vseta[key] = es['episodic'][arm] - eta
             put(f'ax.{key}.etastack.abs', es['episodic'][arm]); put(f'ax.{key}.etastack.routed', 100 * es['routed'].get(arm, float('nan')), '.0f')
             if eta_clean is not None:                      # the clean cell against ETA with NEO on the same split (claim M4)
                 put(f'ax.{key}.etastack.cleand', es['clean'][arm] - eta_clean, '+.2f'); put(f'ax.{key}.etastack.cleand.abs', abs(es['clean'][arm] - eta_clean), '.2f'); ets_clean[key] = es['clean'][arm] - eta_clean
@@ -880,13 +945,13 @@ def across():
     def blank(key):
         for sub in ('pick', 'rho', 'base', 'stack', 'eta', 'etaours', 'etastack'):
             put(f'ax.{key}.{sub}', '--', 's')
-    # ViT-B/16 and ViT-S/16 on ImageNet-C: heldout3 (the slice with the ETA runs); the calibration from the ImageNet-C design images
-    b = TS['held3_vitb']['episodic']; lfb = E['site_choice']['inc']['label_free']
-    row('vitb_inc', 6, 4, 11, lfb['trunk_spearman_confidence_accuracy'], b['neo'], b['tok+place_b6'], R['slices']['heldout3']['episodic']['rule_t6_b4b11_gated'], b['eta+neo'], b['tok+eta+place_b6+neo'],
-        eta_clean=TS['held3_vitb']['clean']['eta+neo'])
-    s = TS['held3_vits']['episodic']; lfs = R['vits']['pick_t6']
-    row('vits_inc', 6, 4, 11, lfs['trunk_spearman_confidence_accuracy'], s['neo'], s['tok+place_b6'], R['vits']['held3']['episodic']['rule_t6_b4b11_gated'], s['eta+neo'], s['tok+eta+place_b6+neo'],
-        eta_clean=TS['held3_vits']['clean']['eta+neo'])
+    # ViT-B/16 and ViT-S/16 on ImageNet-C: the primary test images (heldout4); the calibration from the ImageNet-C dev images
+    b = TS['held4_vitb']['episodic']; lfb = E['site_choice']['inc']['label_free']
+    row('vitb_inc', 6, 4, 11, lfb['trunk_spearman_confidence_accuracy'], b['neo'], b['tok+place_b6'], R['held4']['inc']['episodic']['rule_t6_b4b11_gated'], b['eta+neo'], b['tok+eta+place_b6+neo'],
+        eta_clean=TS['held4_vitb']['clean']['eta+neo'])
+    s = TS['held4_vits']['episodic']; lfs = R['vits']['pick_t6']
+    row('vits_inc', 6, 4, 11, lfs['trunk_spearman_confidence_accuracy'], s['neo'], s['tok+place_b6'], R['vits']['held4']['episodic']['rule_t6_b4b11_gated'], s['eta+neo'], s['tok+eta+place_b6+neo'],
+        eta_clean=TS['held4_vits']['clean']['eta+neo'])
     # ViT-B/16 on ImageNet-C-bar: heldout4, its own calibration (trunk 7) and the main path of that trunk
     c = R['held4']['cbar']['episodic']; cb = E['held4']['cbar']['episodic']; lfc = E['site_choice']['cbar']['label_free']
     ec = CA.get('eta_vitb_cbar', {}).get('episodic')
@@ -902,6 +967,7 @@ def across():
     ent_rank = [sorted(arms, key=lf['trunk_mean_entropy'].get, reverse=True).index('px+b1') + 1 for lf in corr_lf]
     put('sg.corr.b1.leastacc.n', sum(r == 1 for r in acc_rank), 'd'); put('sg.corr.b1.leastconf.n', sum(r == 1 for r in ent_rank), 'd')
     put('sg.corr.b1.conf.rank.max', max(ent_rank), 'd'); put('sg.corr.n', len(corr_lf), 'd')
+    assert len(corr_lf) == 8 and all(r == 1 for r in acc_rank), ('Results: block 1 is the least accurate candidate on all 8 corruption pairs', acc_rank)
     # the pairs of the models-datasets plan
     for key, p in CA.items():
         if key.startswith('_') or not isinstance(p, dict) or 'held' not in p:
@@ -925,20 +991,44 @@ def across():
         gate_split(key, pc[p['calib']['arm']], pc[f'tok+place_b{T}'], p['held']['routed_per_cell'][p['calib']['arm']])
     put('gs.maxloss', max(gloss), '.2f')
     for sev in (3, 5):                                              # what the gate costs the block-6 main path of Table 1 on caustic refraction
-        c = f'caustic_refraction-{sev}'; put(f'gs.vitb_b6.caustic{sev}', e4['tok+place_b6'][c] - e4['pair_gated'][c], '.1f')
+        c = f'caustic_refraction-{sev}'; put(f'gs.vitb_b6.caustic{sev}', e4['tok+place_b6'][c] - e4['pair_gated'][c], '.2f')
+        c = f'checkerboard_cutout-{sev}'; put(f'gs.vitb_b6.checker{sev}', e4['pair_gated'][c] - e4['tok+place_b6'][c], '.2f')
+        assert e4['pair_gated'][c] > e4['tok+place_b6'][c] and e4['pair_gated'][f'caustic_refraction-{sev}'] < e4['tok+place_b6'][f'caustic_refraction-{sev}'], \
+            'H: the shut gate costs on caustic refraction and gains on checkerboard cutout'
     adj = [gains['deitb_inc'], gopen['vits_cbar'], gopen['deitb_cbar']]; non = [gains['vitb_inc'], gains['vits_inc'], gopen['vitb_cbar']]   # Table 3's six corruption rows, gate-open cells
-    # E.4: the bounds over the fourteen pairs of Tables 3 and S1, computed, and the pairs the text names asserted
-    P14 = ['vitb_inc', 'vits_inc', 'vitb_cbar', 'vits_cbar', 'deitb_inc', 'deitb_cbar', 'vitb_sketch', 'vits_sketch', 'deitb_sketch', 'vitb_r', 'vits_r', 'deitb_r', 'deits_r', 'deits_sketch']
-    aug4 = P14[:4]; other = [k for k in P14 if k not in aug4]
+    # E.4: the bounds over the sixteen model-shift pairs (Tables 3 and S2 and DeiT-S/16 on the corruptions), computed, and the pairs the text names asserted
+    P16 = ['vitb_inc', 'vits_inc', 'vitb_cbar', 'vits_cbar', 'deitb_inc', 'deitb_cbar', 'vitb_sketch', 'vits_sketch', 'deitb_sketch', 'vitb_r', 'vits_r', 'deitb_r', 'deits_r', 'deits_sketch',
+           'deits_inc', 'deits_cbar']
+    assert len(set(P16)) == 16 and all(k in ets_margin and k in ets_clean and k in ets_vseta for k in P16), 'E.4: every pair has its ETA runs'
+    aug4 = P16[:4]; other = [k for k in P16 if k not in aug4]
     put('ets.aug4.cleand.absmax', max(abs(ets_clean[k]) for k in aug4), '.2f')
     lo, hi = min(ets_clean[k] for k in other), max(ets_clean[k] for k in other)
     put('ets.other.cleand.min', lo, '+.2f'); put('ets.other.cleand.max', hi, '+.2f')
-    assert {k for k in other if round(ets_clean[k], 2) == round(lo, 2)} == {'vitb_sketch', 'deitb_inc'} and max(other, key=ets_clean.get) == 'deitb_sketch', 'E.4 names other pairs'
-    order = sorted(P14, key=ets_margin.get); put('ets.margin.min', ets_margin[order[0]], '+.2f'); put('ets.margin.n.pos', sum(ets_margin[k] > 0 for k in P14), 'd')
-    assert order[:2] == ['vitb_sketch', 'deitb_inc'], ('E.4 names the two smallest margins', order[:2])
-    five = ['vits_sketch', 'vitb_r', 'vits_r', 'deits_r', 'deits_sketch']                         # E.4: 'all fourteen' and the range over the other five natural pairs
-    assert sum(ets_margin[k] > 0 for k in P14) == 14 and min(five, key=ets_margin.get) == 'deits_r' and max(five, key=ets_margin.get) == 'vitb_r', 'E.4 margins'
+    order = sorted(P16, key=ets_margin.get); put('ets.margin.min', ets_margin[order[0]], '+.2f'); put('ets.margin.n.pos', sum(ets_margin[k] > 0 for k in P16), 'd')
+    assert order[0] == 'vitb_sketch', ('E.4 names the smallest margin', order[:2])
+    # contribution 3: without a gradient the cascade is above ETA with NEO on every corruption pair of the cross-model table
+    assert all(vs_eta[k] > 0 for k in ('vitb_inc', 'vits_inc', 'deitb_inc', 'vitb_cbar', 'vits_cbar', 'deitb_cbar')), ('contribution 3', vs_eta)
+    six = [vs_eta[k] for k in ('vitb_inc', 'vits_inc', 'deitb_inc', 'vitb_cbar', 'vits_cbar', 'deitb_cbar')]
+    put('ax.vseta.lo', min(six), '+.2f'); put('ax.vseta.hi', max(six), '+.2f')                  # Results: the margin over ETA with NEO on the six corruption pairs
+    rho6 = {k: float(N[f'ax.{k}.rho']) for k in ('vitb_inc', 'vits_inc', 'deitb_inc', 'vitb_cbar', 'vits_cbar', 'deitb_cbar')}
+    assert min(rho6, key=rho6.get) == 'deitb_cbar' and max(rho6, key=rho6.get) == 'deitb_inc', ('Results: the rho range of Table 3 is DeiT-B/16 C-bar to C', rho6)
+    assert sum(ets_margin[k] > 0 for k in P16) == 16, ('E.4: the cascade inside ETA beats ETA with the main path inside on all sixteen pairs', ets_margin)
+    below = [k for k in P16 if ets_vseta[k] <= 0]; put('ets.vseta.n.pos', len(P16) - len(below), 'd')
+    assert below == ['vits_sketch'], ('contribution 3 and E.4: ETA with the cascade inside is above ETA with NEO on all pairs but ViT-S/16 on Sketch', ets_vseta)
     put('gs.adj.lo', min(adj), '+.2f'); put('gs.adj.hi', max(adj), '+.2f'); put('gs.non.lo', min(non), '+.2f'); put('gs.non.hi', max(non), '+.2f')
+    assert max(adj) < min(non), ('D.2: on the six pairs of Table 3 the branches add less where one sits next to the main block', adj, non)
+    dc = CA['deits_cbar']['calib']
+    assert dc['shallower'] == dc['trunk'] + 1 and gopen['deits_cbar'] > min(non), ('D.2: DeiT-S/16 on C-bar, a branch next to the main block, is the exception', dc, gopen)
+    # abstract and Results on the natural shifts: on the four AugReg pairs no block gains more on the dev images than on ViT-S/16 Sketch,
+    # ETA is above the cascade and the cascade gains under a point over NEO or loses, and DeiT-B/16's cascade is above ETA on both shifts
+    f = lambda k: float(N[k])
+    aug_nat = ('vitb_r', 'vits_r', 'vitb_sketch', 'vits_sketch')
+    assert max(aug_nat, key=lambda k: f(f'ca.{k}.best.gainneo')) == 'vits_sketch', 'Results: no AugReg block gains more than ViT-S/16 on Sketch'
+    assert all(vs_eta[k] < 0 and f(f'ax.{k}.stack') < 1 for k in aug_nat), ('abstract and Results: little or a loss on the AugReg ViTs, ETA wins', vs_eta)
+    assert f('ax.vits_sketch.stack') < 0 and all(vs_eta[k] > 0 for k in ('deitb_r', 'deitb_sketch')), 'Results: ViT-S/16 below NEO on Sketch, DeiT-B/16 above ETA'
+    s5 = ('rl.h.inc.b4b11.cleand', 'rl.h.inc.b4.cleand', 'rl.h.inc.b11.cleand', 'rl.ctl.inc.random.cleand', 'rl.ctl.inc.views.cleand', 'rl.h.inc.b3b9.cleand',
+          'rl.h.inc.b1b12.cleand', 'rl.h.inc.b5b7.cleand', 'ex.h.clean.vsneo.b5b9g', 'ex.ctl.inc.random.clean', 'ex.ctl.inc.equal.clean', 'ex.ctl.inc.full.clean')
+    assert all(f(k) == 0 for k in s5), ('Table S5: every variant keeps the clean cell of NEO', {k: N[k] for k in s5})
 
 
 def render(numbers):

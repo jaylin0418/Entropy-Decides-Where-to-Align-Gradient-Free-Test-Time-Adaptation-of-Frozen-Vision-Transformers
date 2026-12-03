@@ -1,0 +1,25 @@
+{
+ "n_cells": 0,
+ "mean_30_cells": {
+  "tok+eta+rule_t6_b8b11": NaN,
+  "tok+eta+rule_t6_b8b11+neo": NaN
+ },
+ "clean": {
+  "tok+eta+rule_t6_b8b11": 81.39999999999999,
+  "tok+eta+rule_t6_b8b11+neo": 80.95
+ },
+ "forward_only_reference": {},
+ "eta_updated_samples_mean": NaN,
+ "per_family_vs_eta_neo": {},
+ "routed_fraction_mean": {
+  "tok+eta+rule_t6_b8b11+neo": NaN
+ },
+ "per_cell": {
+  "tok+eta+rule_t6_b8b11": {
+   "clean": 81.39999999999999
+  },
+  "tok+eta+rule_t6_b8b11+neo": {
+   "clean": 80.95
+  }
+ }
+}

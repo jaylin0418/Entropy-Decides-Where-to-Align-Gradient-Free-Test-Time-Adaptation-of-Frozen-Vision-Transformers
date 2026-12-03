@@ -2,15 +2,15 @@
 
 ``stages.py`` is the same method as a small library API. This module is the implementation the paper's runs used,
 kept with its computation unchanged so that the run scripts under ``scripts/`` reproduce the reported numbers exactly.
-It also holds the variants used only in ablations and negative results: per-block token alignment, the per-image
-DCT-diagonal tokenizer, map refresh every k batches and float32 statistics (cost table).
+It also holds the variants used only in ablations and negative results: per-block token alignment and the per-image
+DCT-diagonal tokenizer.
 
 An arm is a dict: ``tok`` (TokAlign in front of the model), ``place`` (0-based blocks whose output patch tokens get
 TokAlign's map: same shrinkage, same prior strength, same running statistics, CLS untouched; the main path is
 ``tok`` with ``place=(5,)``, block 6), ``mean`` / ``cov`` (blocks whose output tokens are re-centered / whitened toward
 the source with the batch prior of the multi-block study), ``headcov`` (head covariance stage), ``head`` ('neo' or 'none'),
 ``gate`` ({'spec': 0.4, 'mean': 0.3} or absent), the EMA rates ``ema_tok`` / ``ema_head`` / ``ema_headcov`` (absent =
-cumulative), ``lam_tok``, ``n0_tok_images``, ``n0_head_batches``, ``refresh_every``, ``fp32_eig``, ``stats32``,
+cumulative), ``lam_tok``, ``n0_tok_images``, ``n0_head_batches``,
 ``tok_mode`` ('image' = per-image DCT-diagonal tokenizer), ``patch_only`` and ``scale`` (block-mean diagnostics).
 
 Hierarchical alignment (the within/between-image method): ``tok_mode`` / ``place_mode`` in {'hier', 'within', 'between'}
@@ -108,11 +108,11 @@ class Aligner:
         self.run_blocks = {l: Running(d, dev) for l in set(arm['mean']) | set(arm['cov'])}
         self.run_head = Running(d, dev, ema=arm.get('ema_head'))              # NEO mean (cumulative or NEO-EMA)
         self.run_headcov = Running(d, dev, ema=arm.get('ema_headcov'))        # head covariance stage
-        self.stats_dtype = torch.float32 if arm.get('stats32') else torch.float64
+        self.stats_dtype = torch.float64                                       # statistics and maps in float64
         self.run_tok = Running(3 * P * P, dev, ema=arm.get('ema_tok'), dtype=self.stats_dtype)
         self.gate = arm.get('gate')                                            # {'spec': thr, 'mean': thr} or None
         self.on, self.gate_log = True, []
-        self.k, self.eig_dtype = int(arm.get('refresh_every', 1)), (torch.float32 if arm.get('fp32_eig') else None)
+        self.k, self.eig_dtype = 1, None                                       # every map recomputed on every batch, eigendecomposition in float64
         self.n_batches, self.tok_map, self.head_map = 0, None, None
         self.C = torch.tensor(dct_basis(), dtype=torch.float64, device=dev)
         self.P_s = ((self.C @ torch.linalg.cholesky(src['tok_cov'] + 1e-8 * torch.eye(len(self.C), device=dev, dtype=torch.float64))) ** 2).sum(1)

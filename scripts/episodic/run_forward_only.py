@@ -112,6 +112,19 @@ def rule_arm(name):
     return arm
 
 
+@torch.no_grad()
+def forward_batch(al, model, x, arm):
+    """One batch of an arm as the accuracy runs compute it, and the step scripts/cost/time_batches.py times: the cascade and the
+    views control through the aligner's forward_exit (the extra branches only on the unsure images), every other arm through the
+    pixel map (if the arm has it) and the hooked model. The arm's own settings apply: statistics in float64, the maps'
+    eigendecomposition refreshed on every batch, the spectral gate where the arm has one."""
+    if arm.get('exit_sites') or arm.get('exit_views'):              # early-exit branches (or views): the aligner runs the model itself
+        return al.forward_exit(model, x)
+    if arm['tok']:
+        x = al.tokenizer(x)
+    return model(x)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('--smoke', action='store_true', help='CPU, clean + gaussian_noise-5, 128 images (the block-mean smoke test)')
@@ -168,13 +181,7 @@ def main():
             branch_a, branch_b = (np.zeros((n_eval, 1000), np.float16) for _ in range(2))
             with torch.no_grad():
                 for s in range(0, n_eval, BATCH):
-                    x = models.to_input(imgs[s:s + BATCH], dev)
-                    if ARMS[arm].get('exit_sites') or ARMS[arm].get('exit_views'):   # early-exit branches (or views): the aligner runs the model itself
-                        out = al.forward_exit(model, x)
-                    else:
-                        if ARMS[arm]['tok']:
-                            x = al.tokenizer(x)
-                        out = model(x)
+                    out = forward_batch(al, model, models.to_input(imgs[s:s + BATCH], dev), ARMS[arm])
                     if not torch.isfinite(out).all():
                         raise FloatingPointError(f'non-finite logits: {arm} {cell}')
                     if ARMS[arm].get('branch'):                   # (2B, 1000): the two branches; saved: mixture + both

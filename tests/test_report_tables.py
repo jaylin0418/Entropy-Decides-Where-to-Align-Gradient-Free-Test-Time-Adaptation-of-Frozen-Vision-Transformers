@@ -11,7 +11,7 @@ NUM = re.compile(r'[+-]?\d+(?:\.\d+)?$')
 
 
 def numbers():
-    return dict(re.findall(r'\\csname pn@(.+?)\\endcsname\{(.*?)\}', (ROOT / 'paper' / 'numbers.tex').read_text()))
+    return dict(re.findall(r'\\csname pn@(.+?)\\endcsname\{(.*)\}$', (ROOT / 'paper' / 'numbers.tex').read_text(), re.M))
 
 
 def tables():
@@ -76,3 +76,32 @@ def test_bold_cells_are_the_best_of_their_row_or_column():
             assert not any(b for r in rows for v, b in r if v is not None), (label, 'a bold number without a rule in the caption')
     assert {'tab:exit', 'tab:calibsize', 'tab:across', 'tab:natural', 'tab:ctl', 'tab:others'} <= labels
     assert checked >= 20
+
+
+TOKEN = re.compile(r'[+-]?\d+\.\d+|\d+%')
+
+
+def tex_rows(body, num):
+    """The decimal numbers and shares of every row of a tabular body, as printed."""
+    rows = []
+    for line in body.split('\\\\'):
+        if '&' not in line or '\\multicolumn' in line or '\\cmidrule' in line or 'top-1' in line:
+            continue
+        c = re.sub(r'\\pn\{([^}]+)\}', lambda m: num[m.group(1)], line).replace('\\ensuremath{-}', '-').replace('\\%', '%')
+        if TOKEN.search(c):
+            rows.append(TOKEN.findall(c))
+    return rows
+
+
+def readme_rows(label):
+    """The rows of the README table that follows the comment <!-- label -->."""
+    text = (ROOT / 'README.md').read_text()
+    block = text.split(f'<!-- {label} -->', 1)[1].lstrip('\n').split('\n\n', 1)[0]
+    rows = [line for line in block.splitlines() if line.startswith('|') and not set(line) <= set('|-: ')][1:]   # skip the header
+    return [TOKEN.findall(r.replace('−', '-').replace('*', '')) for r in rows]
+
+
+def test_readme_tables_match_the_report():
+    num, tabs = numbers(), {label: body for label, _, body in tables()}
+    for label in ('tab:exit', 'tab:across'):
+        assert readme_rows(label) == tex_rows(tabs[label], num), label
